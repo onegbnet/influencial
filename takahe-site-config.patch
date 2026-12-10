@@ -1,0 +1,52 @@
+diff -ruN a/core/context.py b/core/context.py
+--- a/core/context.py
++++ b/core/context.py
+@@ -1,5 +1,24 @@
++import os
++
++
++def jsdelivr_base(request) -> str:
++    """jsDelivr host for this visitor's country (NEODB_CDN_BY_COUNTRY), if set."""
++    table = {
++        k.strip().upper(): v.strip().rstrip("/")
++        for k, _, v in (
++            i.partition("=")
++            for i in os.environ.get("NEODB_CDN_BY_COUNTRY", "").split(",")
++        )
++        if k.strip() and v.strip()
++    }
++    header = os.environ.get("NEODB_COUNTRY_HEADER", "CF-IPCountry")
++    country = request.headers.get(header, "").upper()
++    return table.get(country) or table.get("*") or "https://cdn.jsdelivr.net"
++
++
+ def config_context(request):
+     return {
++        "cdn_url": jsdelivr_base(request),
+         "config": request.config,
+         "top_section": request.path.strip("/").split("/")[0],
+         "opengraph_defaults": {
+diff -ruN a/templates/base.html b/templates/base.html
+--- a/templates/base.html
++++ b/templates/base.html
+@@ -6,7 +6,7 @@
+         <meta name="viewport" content="width=device-width, initial-scale=1">
+         {% load static %}
+         <link rel="stylesheet" href="{% static "css/style.css" %}" type="text/css" media="screen" />
+-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css">
++        <link rel="stylesheet" href="{{ cdn_url }}/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css">
+         <link rel="shortcut icon" href="{{ config.site_icon }}">
+         <script src="{% static "js/hyperscript.min.js" %}"></script>
+         <script src="{% static "js/htmx.min.js" %}"></script>
+diff -ruN a/templates/500.html b/templates/500.html
+--- a/templates/500.html
++++ b/templates/500.html
+@@ -6,7 +6,7 @@
+         <meta name="viewport" content="width=device-width, initial-scale=1">
+         {% load static %}
+         <link rel="stylesheet" href="{% static "css/style.css" %}" type="text/css" media="screen" />
+-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css">
++        <link rel="stylesheet" href="{{ cdn_url|default:'https://cdn.jsdelivr.net' }}/npm/@fortawesome/fontawesome-free@7.3.1/css/fontawesome.min.css">
+         <link rel="shortcut icon" href="{{ config.site_icon }}">
+     </head>
+     <body>

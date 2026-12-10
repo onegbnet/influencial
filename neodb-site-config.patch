@@ -1,0 +1,260 @@
+diff -ruN a/common/site_custom.py b/common/site_custom.py
+--- a/common/site_custom.py
++++ b/common/site_custom.py
+@@ -0,0 +1,88 @@
++"""
++Optional per-site customisation. With none of the settings below set, pages
++render as upstream does.
++"""
++
++import json
++import logging
++import os
++
++from django.conf import settings
++from django.utils import timezone
++from django.utils.translation import get_language
++
++logger = logging.getLogger(__name__)
++
++_JSDELIVR_PREFIX = "/jsdelivr/"
++_footer_cache: tuple[tuple[str, int] | None, dict] = (None, {})
++
++
++def cdn_base(request) -> str | None:
++    """jsDelivr base URL for this visitor's country, or None for the default."""
++    table = settings.CDN_BY_COUNTRY
++    if not table:
++        return None
++    country = request.headers.get(settings.COUNTRY_HEADER, "").upper()
++    return table.get(country) or table.get("*")
++
++
++def rewrite_jsdelivr(url, base: str | None):
++    """Point a /jsdelivr/... URL (served by NeoDB's own proxy) at base."""
++    if base and isinstance(url, str) and url.startswith(_JSDELIVR_PREFIX):
++        return base + url[len(_JSDELIVR_PREFIX) - 1 :]
++    return url
++
++
++def _text(value) -> str:
++    """A string, or a {language: string} mapping resolved for the current one."""
++    if isinstance(value, dict):
++        lang = (get_language() or "").lower()
++        return (
++            value.get(lang)
++            or value.get(lang.split("-")[0])
++            or value.get("en")
++            or next(iter(value.values()), "")
++        )
++    return value or ""
++
++
++def _load_footer(path: str) -> dict:
++    global _footer_cache
++    key = (path, os.stat(path).st_mtime_ns)
++    if _footer_cache[0] != key:
++        with open(path, encoding="utf-8") as f:
++            _footer_cache = (key, json.load(f))
++    return _footer_cache[1]
++
++
++def site_footer(cdn: str | None) -> dict | None:
++    """Custom footer from NEODB_FOOTER_FILE (re-read when the file changes)."""
++    path = settings.FOOTER_FILE
++    if not path:
++        return None
++    try:
++        conf = _load_footer(path)
++        return {
++            "icons": [
++                {
++                    "url": i.get("url", "#"),
++                    "icon": rewrite_jsdelivr(i.get("icon", ""), cdn),
++                    "label": _text(i.get("label")),
++                }
++                for i in conf.get("icons", [])
++            ],
++            "links": [
++                {"url": i.get("url", "#"), "label": _text(i.get("label"))}
++                for i in conf.get("links", [])
++            ],
++            "default_links": bool(conf.get("default_links", True)),
++            "name": _text(conf.get("name")),
++            "name_url": conf.get("name_url", ""),
++            "suffix": _text(conf.get("suffix")).replace(
++                "{year}", str(timezone.localtime().year)
++            ),
++        }
++    except (OSError, ValueError, AttributeError, TypeError) as e:
++        # a broken file must not take every page down
++        logger.warning(f"Ignoring footer file {path}: {e}")
++        return None
+diff -ruN a/boofilsic/settings.py b/boofilsic/settings.py
+--- a/boofilsic/settings.py
++++ b/boofilsic/settings.py
+@@ -48,6 +48,14 @@
+     ),
+     # Links in site footer
+     NEODB_SITE_LINKS=(dict, {}),
++    # Optional customisation, see common/site_custom.py
++    NEODB_SOURCE_CODE_URL=(str, "https://github.com/onegbnet/influencial"),
++    NEODB_FOOTER_FILE=(str, ""),
++    # how many days of posts others see on a profile, 0 for no limit
++    NEODB_PROFILE_POST_DAYS=(int, 90),
++    # e.g. "CN=https://jsd.example.cn,*=https://cdn.jsdelivr.net"
++    NEODB_CDN_BY_COUNTRY=(str, ""),
++    NEODB_COUNTRY_HEADER=(str, "CF-IPCountry"),
+     # Alternative domains
+     NEODB_ALTERNATIVE_DOMAINS=(list, []),
+     # Preferred languages in catalog
+@@ -260,6 +268,16 @@
+     # "cdn_url": "https://fastly.jsdelivr.net",
+ }
+ 
++SOURCE_CODE_URL = env("NEODB_SOURCE_CODE_URL")
++FOOTER_FILE = env("NEODB_FOOTER_FILE")
++PROFILE_POST_DAYS = env("NEODB_PROFILE_POST_DAYS") or None
++CDN_BY_COUNTRY = {
++    k.strip().upper(): v.strip().rstrip("/")
++    for k, _, v in (i.partition("=") for i in env("NEODB_CDN_BY_COUNTRY").split(","))
++    if k.strip() and v.strip()
++}
++COUNTRY_HEADER = env("NEODB_COUNTRY_HEADER")
++
+ INVITE_ONLY = env("NEODB_INVITE_ONLY")
+ ADMIN_HANDLES: list[str] = env("NEODB_ADMIN_HANDLES")
+ 
+diff -ruN a/boofilsic/context_processors.py b/boofilsic/context_processors.py
+--- a/boofilsic/context_processors.py
++++ b/boofilsic/context_processors.py
+@@ -1,6 +1,7 @@
+ from django.conf import settings
+ 
+ from common.models.site_config import SiteConfig
++from common.site_custom import cdn_base, rewrite_jsdelivr, site_footer
+ 
+ 
+ def site_info(request):
+@@ -24,6 +25,15 @@
+         ]
+         context["enable_login_atproto"] = opts.enable_login_bluesky
+         context["translate_enabled"] = bool(opts.deepl_api_key) or bool(opts.lt_api_url)
++    cdn = cdn_base(request)
++    if cdn:
++        context["cdn_url"] = cdn
++        for key in ("site_logo", "site_icon", "user_icon"):
++            context[key] = rewrite_jsdelivr(context.get(key), cdn)
++    # for the few places that need an absolute jsDelivr URL
++    context["jsdelivr_url"] = cdn or "https://cdn.jsdelivr.net"
++    context["source_code_url"] = settings.SOURCE_CODE_URL
++    context["site_footer"] = site_footer(cdn)
+     context["debug_enabled"] = settings.DEBUG
+     if hasattr(request, "user") and request.user.is_authenticated:
+         has_passkeys = request.session.get("has_passkeys")
+diff -ruN a/common/templates/_footer.html b/common/templates/_footer.html
+--- a/common/templates/_footer.html
++++ b/common/templates/_footer.html
+@@ -1,4 +1,36 @@
+ {% load i18n %}
++{% if site_footer %}
++<style>
++  body > footer.custom-footer { position: static; width: auto; left: auto; transform: none; text-align: left;
++    margin: 3.5rem 24px 0; padding: 2rem 0 1.5rem; border-top: 1px solid var(--pico-muted-border-color);
++    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;
++    font-size: .875rem; color: var(--pico-muted-color); }
++  @media (max-width: 768px) { body > footer.custom-footer { margin: 3.5rem 16px 0; } }
++  footer.custom-footer .footer-note { flex-basis: 100%; }
++  .custom-footer-icons { display: flex; align-items: center; gap: 1.125rem; }
++  .custom-footer-icons a { display: flex; color: var(--pico-muted-color); }
++  .custom-footer-icons span { display: inline-block; width: 20px; height: 20px; background-color: currentColor;
++    -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
++  footer.custom-footer .custom-footer-text a { color: inherit; text-decoration: none; }
++  footer.custom-footer a:hover, footer.custom-footer a:focus-visible { color: var(--pico-color); }
++</style>
++<footer class="custom-footer">
++  <div class="custom-footer-icons">
++    {% for icon in site_footer.icons %}<a href="{{ icon.url }}" aria-label="{{ icon.label }}"><span style="--icon: url({{ icon.icon }})"></span></a>{% endfor %}
++  </div>
++  <span class="custom-footer-text">
++    <a href="{{ source_code_url }}">{% trans "Source code" %}</a>
++    {% for link in site_links %} · <a target="_blank" rel="noopener" href="{{ link.url }}">{{ link.title }}</a>{% endfor %}
++    {% for link in site_footer.links %} · <a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
++    {% if site_footer.default_links %}
++      · <a href="{% url 'common:about' %}">{% trans "About" %}</a>
++      · <a href="{% url 'common:developer' %}">{% trans "API" %}</a>
++      · <a target="_blank" href="https://neodb.net/apps/">{% trans "Apps" %}</a>
++    {% endif %}
++    {% if site_footer.name %} · {% if site_footer.name_url %}<a href="{{ site_footer.name_url }}">{{ site_footer.name }}</a>{% else %}{{ site_footer.name }}{% endif %}{% endif %}
++    {{ site_footer.suffix }}
++  </span>
++{% else %}
+ <footer class="footer">
+   <hr>
+   <div class="grid">
+@@ -6,7 +38,9 @@
+     <a href="{% url 'common:about' %}">{% trans "About" %}</a>
+     <a href="{% url 'common:developer' %}">{% trans "API" %}</a>
+     <a target="_blank" href="https://neodb.net/apps/">{% trans "Apps" %}</a>
++    <a target="_blank" rel="noopener" href="{{ source_code_url }}">{% trans "Source code" %}</a>
+   </div>
++{% endif %}
+   <div class="hide_unless_alter_domain footer-note">
+     {% blocktrans %}You are visiting an alternative domain for {{ site_name }}, please always use <a href="{{ site_url }}{{ request.get_full_path }}">original version</a> if possible.{% endblocktrans %}
+   </div>
+diff -ruN a/common/templates/common/about.html b/common/templates/common/about.html
+--- a/common/templates/common/about.html
++++ b/common/templates/common/about.html
+@@ -89,7 +89,7 @@
+             <a href="https://neodb.net" target="_blank" rel="noopener">NeoDB {{ neodb_version }}</a>
+             <small><a target="_blank"
+                       rel="noopener"
+-                      href="https://github.com/neodb-social">{% trans "Source code" %}</a></small>
++                      href="{{ source_code_url }}">{% trans "Source code" %}</a></small>
+           </dd>
+           <dt>{% translate "Registration" %}</dt>
+           <dd>
+diff -ruN a/common/templates/common/scan.html b/common/templates/common/scan.html
+--- a/common/templates/common/scan.html
++++ b/common/templates/common/scan.html
+@@ -116,7 +116,7 @@
+ 
+         function runZxing() {
+           setStatus("{% translate 'Loading scanner library...' %}");
+-          return import("https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm").then(function (mod) {
++          return import("{{ jsdelivr_url }}/npm/@zxing/browser@0.1.5/+esm").then(function (mod) {
+             var reader = new mod.BrowserMultiFormatReader();
+             setStatus("{% translate 'Scanning...' %}");
+             return reader.decodeFromVideoElement(video, function (result, err, controls) {
+diff -ruN a/journal/views/profile.py b/journal/views/profile.py
+--- a/journal/views/profile.py
++++ b/journal/views/profile.py
+@@ -1,5 +1,6 @@
+ from urllib.parse import quote_plus
+ 
++from django.conf import settings
+ from django.contrib.auth.decorators import login_required
+ from django.core.cache import cache
+ from django.core.exceptions import PermissionDenied
+@@ -178,7 +179,11 @@
+     if target.is_group:
+         recent_posts = list(Takahe.get_boosted_posts(target.pk)[:10])
+     else:
+-        recent_posts = list(Takahe.get_recent_posts(target.pk, viewer_identity_pk)[:10])
++        recent_posts = list(
++            Takahe.get_recent_posts(
++                target.pk, viewer_identity_pk, days=settings.PROFILE_POST_DAYS
++            )[:10]
++        )
+     prefetch_pieces_for_posts(recent_posts)
+     default_layout.append({"id": "collection_created", "visibility": True})
+     default_layout.append({"id": "collection_marked", "visibility": True})
+@@ -268,7 +273,7 @@
+ 
+ 
+ _USER_POST_LIST_PAGE_SIZE = 20
+-_USER_POST_LIST_DAYS = 90
++_USER_POST_LIST_DAYS = settings.PROFILE_POST_DAYS
+ 
+ 
+ def _filter_anonymous_viewable(qs: QuerySet[Post]) -> QuerySet[Post]:
