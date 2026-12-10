@@ -44,7 +44,7 @@ docker build -t influencial .
 
 | File | Changes (2026-12-10) |
 |---|---|
-| `neodb-site-config.patch` | The settings above |
+| `neodb-site-config.patch` | The settings above; the task queue also honours a password in `NEODB_REDIS_URL` (upstream drops it) |
 | `takahe-site-config.patch` | CDN selection by country for the bundled Takahē |
 
 ## License

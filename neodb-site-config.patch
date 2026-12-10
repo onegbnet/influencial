@@ -1,6 +1,76 @@
+diff -ruN a/boofilsic/context_processors.py b/boofilsic/context_processors.py
+--- a/boofilsic/context_processors.py	2026-12-10 13:13:24.794275098 +0800
++++ b/boofilsic/context_processors.py	2026-12-10 13:13:24.795464313 +0800
+@@ -1,6 +1,7 @@
+ from django.conf import settings
+ 
+ from common.models.site_config import SiteConfig
++from common.site_custom import cdn_base, rewrite_jsdelivr, site_footer
+ 
+ 
+ def site_info(request):
+@@ -24,6 +25,15 @@
+         ]
+         context["enable_login_atproto"] = opts.enable_login_bluesky
+         context["translate_enabled"] = bool(opts.deepl_api_key) or bool(opts.lt_api_url)
++    cdn = cdn_base(request)
++    if cdn:
++        context["cdn_url"] = cdn
++        for key in ("site_logo", "site_icon", "user_icon"):
++            context[key] = rewrite_jsdelivr(context.get(key), cdn)
++    # for the few places that need an absolute jsDelivr URL
++    context["jsdelivr_url"] = cdn or "https://cdn.jsdelivr.net"
++    context["source_code_url"] = settings.SOURCE_CODE_URL
++    context["site_footer"] = site_footer(cdn)
+     context["debug_enabled"] = settings.DEBUG
+     if hasattr(request, "user") and request.user.is_authenticated:
+         has_passkeys = request.session.get("has_passkeys")
+diff -ruN a/boofilsic/settings.py b/boofilsic/settings.py
+--- a/boofilsic/settings.py	2026-12-10 13:13:24.799452889 +0800
++++ b/boofilsic/settings.py	2026-12-10 13:13:24.800684871 +0800
+@@ -48,6 +48,14 @@
+     ),
+     # Links in site footer
+     NEODB_SITE_LINKS=(dict, {}),
++    # Optional customisation, see common/site_custom.py
++    NEODB_SOURCE_CODE_URL=(str, "https://github.com/onegbnet/influencial"),
++    NEODB_FOOTER_FILE=(str, ""),
++    # how many days of posts others see on a profile, 0 for no limit
++    NEODB_PROFILE_POST_DAYS=(int, 90),
++    # e.g. "CN=https://jsd.example.cn,*=https://cdn.jsdelivr.net"
++    NEODB_CDN_BY_COUNTRY=(str, ""),
++    NEODB_COUNTRY_HEADER=(str, "CF-IPCountry"),
+     # Alternative domains
+     NEODB_ALTERNATIVE_DOMAINS=(list, []),
+     # Preferred languages in catalog
+@@ -194,6 +202,7 @@
+         "HOST": _parsed_redis_url.hostname,
+         "PORT": _parsed_redis_url.port,
+         "DB": _parsed_redis_url.path[1:],
++        "PASSWORD": _parsed_redis_url.password,
+         "DEFAULT_TIMEOUT": -1,
+     }
+     for q in ["mastodon", "export", "import", "fetch", "crawl", "ap", "cron", "webhook"]
+@@ -260,6 +269,16 @@
+     # "cdn_url": "https://fastly.jsdelivr.net",
+ }
+ 
++SOURCE_CODE_URL = env("NEODB_SOURCE_CODE_URL")
++FOOTER_FILE = env("NEODB_FOOTER_FILE")
++PROFILE_POST_DAYS = env("NEODB_PROFILE_POST_DAYS") or None
++CDN_BY_COUNTRY = {
++    k.strip().upper(): v.strip().rstrip("/")
++    for k, _, v in (i.partition("=") for i in env("NEODB_CDN_BY_COUNTRY").split(","))
++    if k.strip() and v.strip()
++}
++COUNTRY_HEADER = env("NEODB_COUNTRY_HEADER")
++
+ INVITE_ONLY = env("NEODB_INVITE_ONLY")
+ ADMIN_HANDLES: list[str] = env("NEODB_ADMIN_HANDLES")
+ 
 diff -ruN a/common/site_custom.py b/common/site_custom.py
---- a/common/site_custom.py
-+++ b/common/site_custom.py
+--- a/common/site_custom.py	1970-01-01 08:00:00.000000000 +0800
++++ b/common/site_custom.py	2026-12-10 13:13:24.804709365 +0800
 @@ -0,0 +1,88 @@
 +"""
 +Optional per-site customisation. With none of the settings below set, pages
@@ -90,71 +160,33 @@ diff -ruN a/common/site_custom.py b/common/site_custom.py
 +        # a broken file must not take every page down
 +        logger.warning(f"Ignoring footer file {path}: {e}")
 +        return None
-diff -ruN a/boofilsic/settings.py b/boofilsic/settings.py
---- a/boofilsic/settings.py
-+++ b/boofilsic/settings.py
-@@ -48,6 +48,14 @@
-     ),
-     # Links in site footer
-     NEODB_SITE_LINKS=(dict, {}),
-+    # Optional customisation, see common/site_custom.py
-+    NEODB_SOURCE_CODE_URL=(str, "https://github.com/onegbnet/influencial"),
-+    NEODB_FOOTER_FILE=(str, ""),
-+    # how many days of posts others see on a profile, 0 for no limit
-+    NEODB_PROFILE_POST_DAYS=(int, 90),
-+    # e.g. "CN=https://jsd.example.cn,*=https://cdn.jsdelivr.net"
-+    NEODB_CDN_BY_COUNTRY=(str, ""),
-+    NEODB_COUNTRY_HEADER=(str, "CF-IPCountry"),
-     # Alternative domains
-     NEODB_ALTERNATIVE_DOMAINS=(list, []),
-     # Preferred languages in catalog
-@@ -260,6 +268,16 @@
-     # "cdn_url": "https://fastly.jsdelivr.net",
- }
+diff -ruN a/common/templates/common/about.html b/common/templates/common/about.html
+--- a/common/templates/common/about.html	2026-12-10 13:13:24.808783085 +0800
++++ b/common/templates/common/about.html	2026-12-10 13:13:24.809975032 +0800
+@@ -89,7 +89,7 @@
+             <a href="https://neodb.net" target="_blank" rel="noopener">NeoDB {{ neodb_version }}</a>
+             <small><a target="_blank"
+                       rel="noopener"
+-                      href="https://github.com/neodb-social">{% trans "Source code" %}</a></small>
++                      href="{{ source_code_url }}">{% trans "Source code" %}</a></small>
+           </dd>
+           <dt>{% translate "Registration" %}</dt>
+           <dd>
+diff -ruN a/common/templates/common/scan.html b/common/templates/common/scan.html
+--- a/common/templates/common/scan.html	2026-12-10 13:13:24.814006937 +0800
++++ b/common/templates/common/scan.html	2026-12-10 13:13:24.815222955 +0800
+@@ -116,7 +116,7 @@
  
-+SOURCE_CODE_URL = env("NEODB_SOURCE_CODE_URL")
-+FOOTER_FILE = env("NEODB_FOOTER_FILE")
-+PROFILE_POST_DAYS = env("NEODB_PROFILE_POST_DAYS") or None
-+CDN_BY_COUNTRY = {
-+    k.strip().upper(): v.strip().rstrip("/")
-+    for k, _, v in (i.partition("=") for i in env("NEODB_CDN_BY_COUNTRY").split(","))
-+    if k.strip() and v.strip()
-+}
-+COUNTRY_HEADER = env("NEODB_COUNTRY_HEADER")
-+
- INVITE_ONLY = env("NEODB_INVITE_ONLY")
- ADMIN_HANDLES: list[str] = env("NEODB_ADMIN_HANDLES")
- 
-diff -ruN a/boofilsic/context_processors.py b/boofilsic/context_processors.py
---- a/boofilsic/context_processors.py
-+++ b/boofilsic/context_processors.py
-@@ -1,6 +1,7 @@
- from django.conf import settings
- 
- from common.models.site_config import SiteConfig
-+from common.site_custom import cdn_base, rewrite_jsdelivr, site_footer
- 
- 
- def site_info(request):
-@@ -24,6 +25,15 @@
-         ]
-         context["enable_login_atproto"] = opts.enable_login_bluesky
-         context["translate_enabled"] = bool(opts.deepl_api_key) or bool(opts.lt_api_url)
-+    cdn = cdn_base(request)
-+    if cdn:
-+        context["cdn_url"] = cdn
-+        for key in ("site_logo", "site_icon", "user_icon"):
-+            context[key] = rewrite_jsdelivr(context.get(key), cdn)
-+    # for the few places that need an absolute jsDelivr URL
-+    context["jsdelivr_url"] = cdn or "https://cdn.jsdelivr.net"
-+    context["source_code_url"] = settings.SOURCE_CODE_URL
-+    context["site_footer"] = site_footer(cdn)
-     context["debug_enabled"] = settings.DEBUG
-     if hasattr(request, "user") and request.user.is_authenticated:
-         has_passkeys = request.session.get("has_passkeys")
+         function runZxing() {
+           setStatus("{% translate 'Loading scanner library...' %}");
+-          return import("https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm").then(function (mod) {
++          return import("{{ jsdelivr_url }}/npm/@zxing/browser@0.1.5/+esm").then(function (mod) {
+             var reader = new mod.BrowserMultiFormatReader();
+             setStatus("{% translate 'Scanning...' %}");
+             return reader.decodeFromVideoElement(video, function (result, err, controls) {
 diff -ruN a/common/templates/_footer.html b/common/templates/_footer.html
---- a/common/templates/_footer.html
-+++ b/common/templates/_footer.html
+--- a/common/templates/_footer.html	2026-12-10 13:13:24.819174491 +0800
++++ b/common/templates/_footer.html	2026-12-10 13:13:24.820370334 +0800
 @@ -1,4 +1,36 @@
  {% load i18n %}
 +{% if site_footer %}
@@ -202,33 +234,9 @@ diff -ruN a/common/templates/_footer.html b/common/templates/_footer.html
    <div class="hide_unless_alter_domain footer-note">
      {% blocktrans %}You are visiting an alternative domain for {{ site_name }}, please always use <a href="{{ site_url }}{{ request.get_full_path }}">original version</a> if possible.{% endblocktrans %}
    </div>
-diff -ruN a/common/templates/common/about.html b/common/templates/common/about.html
---- a/common/templates/common/about.html
-+++ b/common/templates/common/about.html
-@@ -89,7 +89,7 @@
-             <a href="https://neodb.net" target="_blank" rel="noopener">NeoDB {{ neodb_version }}</a>
-             <small><a target="_blank"
-                       rel="noopener"
--                      href="https://github.com/neodb-social">{% trans "Source code" %}</a></small>
-+                      href="{{ source_code_url }}">{% trans "Source code" %}</a></small>
-           </dd>
-           <dt>{% translate "Registration" %}</dt>
-           <dd>
-diff -ruN a/common/templates/common/scan.html b/common/templates/common/scan.html
---- a/common/templates/common/scan.html
-+++ b/common/templates/common/scan.html
-@@ -116,7 +116,7 @@
- 
-         function runZxing() {
-           setStatus("{% translate 'Loading scanner library...' %}");
--          return import("https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm").then(function (mod) {
-+          return import("{{ jsdelivr_url }}/npm/@zxing/browser@0.1.5/+esm").then(function (mod) {
-             var reader = new mod.BrowserMultiFormatReader();
-             setStatus("{% translate 'Scanning...' %}");
-             return reader.decodeFromVideoElement(video, function (result, err, controls) {
 diff -ruN a/journal/views/profile.py b/journal/views/profile.py
---- a/journal/views/profile.py
-+++ b/journal/views/profile.py
+--- a/journal/views/profile.py	2026-12-10 13:13:24.824426836 +0800
++++ b/journal/views/profile.py	2026-12-10 13:13:24.825626337 +0800
 @@ -1,5 +1,6 @@
  from urllib.parse import quote_plus
  
