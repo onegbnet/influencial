@@ -36,7 +36,7 @@ The file is re-read when it changes. Every key is optional. Any text can be a st
 
 ## Build
 
-The official image `neodb/neodb:0.22.0` is built from <https://github.com/neodb-social/neodb/tree/0.22.0>. This repository adds three patches:
+The official image `neodb/neodb:0.22.0` is built from <https://github.com/neodb-social/neodb/tree/0.22.0>. This repository adds four patches:
 
 ```sh
 docker build -t influencial .
@@ -46,6 +46,7 @@ docker build -t influencial .
 |---|---|
 | `neodb-site-config.patch` | The settings above; the task queue also honours a password in `NEODB_REDIS_URL` (upstream drops it) |
 | `neodb-douban-date.patch` | Reads the publication date from Douban book pages, which now label it 出版时间 instead of 出版年 (a fix proposed upstream) |
+| `neodb-book-credits.patch` | Editor and reviewer credits for books ([proposed upstream](https://github.com/neodb-social/neodb/pull/2129)); adds catalog migration `0031` |
 | `takahe-site-config.patch` | CDN selection by country for the bundled Takahē |
 
 ## License

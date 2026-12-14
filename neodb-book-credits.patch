@@ -1,0 +1,177 @@
+diff --git a/catalog/migrations/0031_alter_itemcredit_role.py b/catalog/migrations/0031_alter_itemcredit_role.py
+new file mode 100644
+index 0000000..cbefed2
+--- /dev/null
++++ b/catalog/migrations/0031_alter_itemcredit_role.py
+@@ -0,0 +1,46 @@
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++    dependencies = [
++        ("catalog", "0030_item_edited_time_idx"),
++    ]
++
++    operations = [
++        migrations.AlterField(
++            model_name="itemcredit",
++            name="role",
++            field=models.CharField(
++                choices=[
++                    ("author", "author"),
++                    ("translator", "translator"),
++                    ("editor", "editor"),
++                    ("reviewer", "reviewer"),
++                    ("director", "director"),
++                    ("playwright", "playwright"),
++                    ("actor", "actor"),
++                    ("producer", "producer"),
++                    ("artist", "artist"),
++                    ("designer", "designer"),
++                    ("composer", "composer"),
++                    ("choreographer", "choreographer"),
++                    ("performer", "performer"),
++                    ("host", "host"),
++                    ("original_creator", "original creator"),
++                    ("crew", "crew"),
++                    ("publisher", "publisher"),
++                    ("developer", "developer"),
++                    ("production_company", "production company"),
++                    ("record_label", "record label"),
++                    ("distributor", "distributor"),
++                    ("studio", "studio"),
++                    ("troupe", "troupe"),
++                    ("voice_actor", "voice actor"),
++                    ("publishing_house", "publishing house"),
++                    ("imprint", "imprint"),
++                ],
++                max_length=100,
++                verbose_name="role",
++            ),
++        ),
++    ]
+diff --git a/catalog/models/book.py b/catalog/models/book.py
+index 4f788d7..2fdbad6 100644
+--- a/catalog/models/book.py
++++ b/catalog/models/book.py
+@@ -149,6 +149,8 @@ class EditionInSchema(ItemInSchema):
+     orig_title: str | None = None
+     author: list[str]
+     translator: list[str]
++    editor: list[str]
++    reviewer: list[str]
+     language: list[str]
+     publisher: list[str]
+     pub_house: str | None = Field(
+@@ -176,6 +178,14 @@ class EditionInSchema(ItemInSchema):
+     def resolve_translator(obj: "Edition") -> list[str]:
+         return obj.credit_names_by_role("translator")
+ 
++    @staticmethod
++    def resolve_editor(obj: "Edition") -> list[str]:
++        return obj.credit_names_by_role("editor")
++
++    @staticmethod
++    def resolve_reviewer(obj: "Edition") -> list[str]:
++        return obj.credit_names_by_role("reviewer")
++
+     @staticmethod
+     def resolve_publisher(obj: "Edition") -> list[str]:
+         return obj.credit_names_by_role("publisher")
+@@ -291,6 +301,8 @@ class Edition(Item):
+     CREDIT_FIELD_MAPPING = {
+         "author": "author",
+         "translator": "translator",
++        "editor": "editor",
++        "reviewer": "reviewer",
+         "publisher": "publisher",
+     }
+ 
+@@ -313,6 +325,8 @@ class Edition(Item):
+         "orig_title",
+         "other_title",
+         "translator",
++        "editor",
++        "reviewer",
+         "series",
+         "imprint",
+         "binding",
+@@ -358,6 +372,20 @@ class Edition(Item):
+         blank=True,
+         default=list,
+     )
++    editor = jsondata.ArrayField(
++        verbose_name=_("editor"),
++        base_field=models.CharField(max_length=500),
++        null=True,
++        blank=True,
++        default=list,
++    )
++    reviewer = jsondata.ArrayField(
++        verbose_name=_("reviewer"),
++        base_field=models.CharField(max_length=500),
++        null=True,
++        blank=True,
++        default=list,
++    )
+     format = jsondata.CharField(
+         _("book format"),
+         blank=True,
+diff --git a/catalog/models/item.py b/catalog/models/item.py
+index d16ce3e..f249467 100644
+--- a/catalog/models/item.py
++++ b/catalog/models/item.py
+@@ -233,6 +233,8 @@ class CreditRole(models.TextChoices):
+     # Person roles
+     Author = "author", _("author")
+     Translator = "translator", _("translator")
++    Editor = "editor", _("editor")
++    Reviewer = "reviewer", _("reviewer")
+     Director = "director", _("director")
+     Playwright = "playwright", _("playwright")
+     Actor = "actor", _("actor")
+diff --git a/catalog/templates/edition.html b/catalog/templates/edition.html
+index 15e29ec..e44f0ee 100644
+--- a/catalog/templates/edition.html
++++ b/catalog/templates/edition.html
+@@ -20,6 +20,8 @@
+   </div>
+   <div>{% include "_credits.html" with credits=item.role_credits.author role_label="author" max=5 %}</div>
+   <div>{% include "_credits.html" with credits=item.role_credits.translator role_label="translator" max=5 %}</div>
++  <div>{% include "_credits.html" with credits=item.role_credits.editor role_label="editor" max=5 %}</div>
++  <div>{% include "_credits.html" with credits=item.role_credits.reviewer role_label="reviewer" max=5 %}</div>
+   <div>
+     {% if item.format %}
+       {% trans "book format" %}: {{ item.get_format_display }}
+diff --git a/locale/zh_Hans/LC_MESSAGES/django.po b/locale/zh_Hans/LC_MESSAGES/django.po
+index 2a73abd..8b0335c 100644
+--- a/locale/zh_Hans/LC_MESSAGES/django.po
++++ b/locale/zh_Hans/LC_MESSAGES/django.po
+@@ -12520,3 +12520,11 @@ msgstr[0] "你在 %(year)s 年标记了 %(counter)s 部作品。"
+ #: journal/templates/search_results_collections.html:29
+ msgid "No collections matching your search query."
+ msgstr "没有匹配的收藏单。"
++
++#: catalog/models/book.py catalog/models/item.py
++msgid "editor"
++msgstr "编者"
++
++#: catalog/models/book.py catalog/models/item.py
++msgid "reviewer"
++msgstr "审阅"
+diff --git a/locale/zh_Hant/LC_MESSAGES/django.po b/locale/zh_Hant/LC_MESSAGES/django.po
+index f6f04f7..ce5bf66 100644
+--- a/locale/zh_Hant/LC_MESSAGES/django.po
++++ b/locale/zh_Hant/LC_MESSAGES/django.po
+@@ -12438,3 +12438,11 @@ msgstr "歲末拾光"
+ msgid "You finished %(counter)s title in %(year)s."
+ msgid_plural "You finished %(counter)s titles in %(year)s."
+ msgstr[0] "你在 %(year)s 年標記了 %(counter)s 部作品。"
++
++#: catalog/models/book.py catalog/models/item.py
++msgid "editor"
++msgstr "編者"
++
++#: catalog/models/book.py catalog/models/item.py
++msgid "reviewer"
++msgstr "審閱"
