@@ -2,7 +2,9 @@
   "instance": {
     "name": "EXAMPLE.ORG",
     "domain": "example.org",
-    "user_agent": "ognb/1.0 (+https://example.org)",
+    "user_agent": "influencial/1.0 (+https://example.org)",
+    "secrets_file": "influencial.env",
+    "db_reader_role": "influencial_ro",
     "old_domains": [
       "site.example",
       "older.example",
@@ -35,7 +37,7 @@
     "off": true
   },
   "piwigo": {
-    "base": "http://ogn-piwigo-web",
+    "base": "http://piwigo-web",
     "default_offset": "+08:00",
     "no_album": "1",
     "license": "by-sa-4.0",
@@ -125,10 +127,10 @@
     "every_seconds": 86400
   },
   "inbox": {
-    "url": "http://ognb:8081"
+    "url": "http://crawler:8081"
   },
   "wordpress": {
-    "base": "http://ogn-wp",
+    "base": "http://wp",
     "host": "wp.example.org",
     "sites": [
       "",
@@ -148,7 +150,7 @@
     "refresh_seconds": 86400
   },
   "mediawiki": {
-    "base": "http://ogn-mw",
+    "base": "http://mediawiki",
     "host": "mw.example.org",
     "api": "/api.php",
     "namespaces": [
@@ -184,7 +186,7 @@
     "every_seconds": 86400,
     "max_commit_fetches": 40
   },
-  "one": {
+  "federation": {
     "hub": "https://example.org"
   },
   "home": {
@@ -395,7 +397,7 @@
     "batch": 200,
     "timeout_seconds": 10,
     "umami": {
-      "url": "http://ogn-analytics:3000",
+      "url": "http://umami:3000",
       "websites": {
         "preview": "00000000-0000-0000-0000-000000000001",
         "prod": "00000000-0000-0000-0000-000000000002"

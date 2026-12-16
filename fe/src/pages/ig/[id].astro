@@ -2,7 +2,7 @@
 // Instagram 帖子的页面，网址是 /photo/{shortcode}：pages/photo/[id].astro 认出 shortcode 就 rewrite 到这里（网址不变），直接访问 /ig/… 回 404（photo 页在 Astro.locals.instagramPhoto 上做记号）。
 // 大陆访客看不到 Instagram 的任何东西（所有者 2026-11-24 定的），回 404（不是提示页，提示页等于告诉他们这里有内容；这一步是默认，没问过）。
 // 页面照 Flickr 的照片页：页头（日期、来源、标题）整块链到 Instagram 上的这一条，大图、大图下面一行（左边张数、右边随机影像的图标）、说明文字。
-// 标题是说明文字的第一行，完整的说明放在正文里。图是 ognb 下载存着的，经 /img/instagram/{图号} 取。
+// 标题是说明文字的第一行，完整的说明放在正文里。图是后端下载存着的，经 /img/instagram/{图号} 取。
 // 视频只有封面，叠播放键、点了去 Instagram 看。轮播帖（组图）下面是每一张的 75px 方块，点方块或大图盖一层 PhotoSwipe 浮层左右滑着看，
 // 方块和浮层都跟相册页一样（styles/media.css、public/media-lightbox.js）；浮层里点照片回到这一页。
 import Icon from '../../components/Icon.astro';
@@ -11,7 +11,7 @@ import Lightbox from '../../components/Lightbox.astro';
 import MediaBar from '../../components/MediaBar.astro';
 import { mediaSource } from '../../lib/media';
 import { isMainlandChina } from '../../lib/region';
-import { instagramPost, instagramBig, instagramImageSrc, instagramTitle, instagramKind, bigImageStyle, bigImageSizes } from '../../lib/ognb';
+import { instagramPost, instagramBig, instagramImageSrc, instagramTitle, instagramKind, bigImageStyle, bigImageSizes } from '../../lib/backend';
 import { toLink } from '../../lib/to';
 import '../../styles/media.css';
 const t = Astro.locals.t;

@@ -1,4 +1,4 @@
-// 判断当前请求是否来自中国大陆。首页各栏按地区去掉看不到的条目在后端做（ognb 的 selection.for_region，条目上的 region）；这里给的是别的页面用的判断。
+// 判断当前请求是否来自中国大陆。首页各栏按地区去掉看不到的条目在后端做（后端的 selection.for_region，条目上的 region）；这里给的是别的页面用的判断。
 //
 // 判断依据是 Cloudflare 在 Workers 运行时请求里自带的 cf.country
 // （ISO 3166-1 alpha-2），不接第三方 GeoIP 服务：这个站本来就跑在

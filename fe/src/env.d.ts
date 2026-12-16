@@ -15,7 +15,7 @@ declare namespace App {
     t: import('./i18n/index').Translate;
     // photo 页认出 Instagram 的 shortcode 后在 rewrite 前做的记号，ig 页只认带它的请求（pages/ig/[id].astro）。
     instagramPhoto?: boolean;
-    // 首页向 ognb 要现场选取的结果没要到，rewrite 到出错页前做的记号，出错页只认带它的请求（pages/home-unavailable.astro）。
+    // 首页向后端要现场选取的结果没要到，rewrite 到出错页前做的记号，出错页只认带它的请求（pages/home-unavailable.astro）。
     homeUnavailable?: boolean;
     // 这次请求是联邦中枢的（middleware.ts 按主机名认，lib/hub.ts）：中枢首页、词表只认带它的请求，Base 换成中枢的样子。
     hub?: boolean;

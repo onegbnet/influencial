@@ -1,6 +1,6 @@
 ---
 // 后台「统计」的「项目展示与点击」（所有者 2026-11-24 要的）：首页每次选中展示一个项目记一次（展示），点进详情是访问统计里那一页的访问（进入详情）。
-// 数据在 ognb（visits.py 的 impression_stats）；时间范围用 ?days=（1、7、30、90），种类用 ?kind=。统计只看后台所在的这个站（预览站、正式站分开）。
+// 数据在后端（visits.py 的 impression_stats）；时间范围用 ?days=（1、7、30、90），种类用 ?kind=。统计只看后台所在的这个站（预览站、正式站分开）。
 // 展示不算自动化浏览器（页面脚本认出的）、不算标了不统计的设备；「换一批」（logo，或某一栏的「更多」）换出来的也算展示，另列一列。点进详情按卡片链到的本站地址找访问，
 // 「来自首页」是其中来源是本站首页的。点进率 = 来自首页的访问 ÷ 展示。
 import When from '../../components/When.astro';
@@ -52,7 +52,7 @@ const sum = (f: (i: (typeof items)[number]) => number) => items.reduce((n, i) =>
     </div>
   )}
   {data === null ? (
-    <p class="admin-alert admin-alert-strong">连不上 ognb，读不到展示统计。</p>
+    <p class="admin-alert admin-alert-strong">连不上后端，读不到展示统计。</p>
   ) : items.length === 0 ? (
     <p class="admin-alert">这段时间还没有展示记录。首页有人打开（不是自动化浏览器）以后，这里就会有。</p>
   ) : (

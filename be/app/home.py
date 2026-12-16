@@ -12,7 +12,7 @@
 import items
 import selection
 from common import cfg, now
-from one import CONTEXT, output
+from vocab import CONTEXT, output
 
 CELL_KEYS = {"source", "allow", "deny", "deny_used_by", "require", "template"}
 

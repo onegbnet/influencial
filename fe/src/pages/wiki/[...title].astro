@@ -1,11 +1,11 @@
 ---
 // 维基条目页：/wiki/{标题}，所有者自己维基（MediaWiki）里的一个条目，地址跟维基、旧站一样（空格写成下划线）。
-// 维基前面有门禁、公众进不去，条目经 ognb 在本站显示；正文 ognb 整理过：站内链接换成本站的条目页，红链和文件页的链接去掉，图经本站取。
+// 维基前面有门禁、公众进不去，条目经后端在本站显示；正文后端整理过：站内链接换成本站的条目页，红链和文件页的链接去掉，图经本站取。
 // 本站不做文件页、分类页（所有者定的），那些地址回 404。重定向页、写法不规范的标题（小写开头、空格）301 到规范的地址。
 // 个人内容（大事年表这些）不进首页，但照样有这一页（所有者定的）。日期是条目的创建时间。
-// 维基暂时整个不在网站上显示（所有者定的，内容照抓）：ognb 的 config.json 里 mediawiki.on_site 关着时 ognb 回 404，这一页也就是 404。
+// 维基暂时整个不在网站上显示（所有者定的，内容照抓）：后端的 config.json 里 mediawiki.on_site 关着时后端回 404，这一页也就是 404。
 import Base from '../../layouts/Base.astro';
-import { wikiPage, wikiPath } from '../../lib/ognb';
+import { wikiPage, wikiPath } from '../../lib/backend';
 import '../../styles/article.css';
 const t = Astro.locals.t;
 

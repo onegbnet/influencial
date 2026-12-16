@@ -1,5 +1,5 @@
 """所有者自己的两个编辑后台（WordPress、MediaWiki）的读接口（接口进程用）：首页「动态」栏的两格、本站的文章页和条目页，
-和正文里的图。数据是抓取任务（wordpress.py、mediawiki.py）存在数据源库里的；图不存，按地址到内网的 ogn-wp、ogn-mw 现取（inhouse.py），
+和正文里的图。数据是抓取任务（wordpress.py、mediawiki.py）存在数据源库里的；图不存，按地址到内网的 wp、mediawiki 现取（inhouse.py），
 只取表里有的。
 
 - 只给还在的：WordPress 的文章撤回了、站点删了，维基的条目删了，last_seen_at 就早于最近一次取全列表的时间，按没了算。

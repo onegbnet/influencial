@@ -42,7 +42,7 @@ zhihu_video._open = fake_open
 conn = store.connect(init=True)
 def status(): return store.job_statuses(conn)["zhihu_video"]
 os.makedirs(env.data / "secrets", exist_ok=True)
-SECRETS = env.data / "secrets" / "ognb.env"
+SECRETS = env.data / "secrets" / "influencial.env"
 SECRETS.write_text("")
 
 # 知乎任务的列表：三条视频在最近一次全量列表里，一条已经不在了（不取），一条回答（不管）
@@ -97,7 +97,7 @@ ok("zc" not in json.dumps(store.job_statuses(conn), ensure_ascii=False).replace(
 # 接口：只给在最近一次全量列表里、取到了封面的视频
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
-SECRETS.write_text("ZHIHU_Z_C0=zc\nOGNB_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
+SECRETS.write_text("ZHIHU_Z_C0=zc\nINFLUENCIAL_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
 def req(path):
     r = urllib.request.Request(base + path, headers={"Authorization": "Bearer tok"})
     try:

@@ -1,6 +1,6 @@
 """抓取进程的内网接口：后台填凭据、扫码登录时，接口进程（api.py）经它转话给抓取进程，凭据只落在抓取进程这边。
 
-只在 boxnet 上用（接口容器按 config.json 的 inbox.url 找过来，默认 http://ognb:8081）。暗号每次启动随机生成，
+只在 boxnet 上用（接口容器按 config.json 的 inbox.url 找过来，默认 http://crawler:8081）。暗号每次启动随机生成，
 写进数据源库的 kv（inbox_token），接口进程用只读角色读到它；进程一重启旧暗号就作废。
 - GET  /creds                 每样凭据现在用的是哪来的、什么时候设的、到期和续期时间（不含值）
 - PUT  /creds/<编号>           后台粘贴的值（{"value": …}），存好后用它的任务下一轮就跑，不等重试时间
@@ -45,7 +45,7 @@ def wake(conn, jobs) -> None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ognb-inbox"
+    server_version = "influencial-inbox"
     sys_version = ""
     timeout = 30
 

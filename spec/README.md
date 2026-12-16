@@ -1,8 +1,8 @@
-# ONE 联邦格式（草案 v0）
+# influencial 联邦格式（草案 v0）
 
 influencial（自建联邦产品）的数据格式：各站和中枢 `hub.example` 之间交换内容用它，中枢发到联邦宇宙的帖子也带着它。
-基于 ActivityPub / ActivityStreams 2.0，扩展词表的命名空间是 **`https://one.gb.net/ns#`**（前缀 `one`）。
-这是草案，字段名和结构都还会改；中枢在 `https://one.gb.net/ns` 发布词表的 JSON-LD 上下文（正本是 `be/app/one.py` 的 `CONTEXT`），跟着草案改。
+基于 ActivityPub / ActivityStreams 2.0，扩展词表的命名空间是 **`https://w3id.org/influencial/ns#`**（前缀 `one`）。
+这是草案，字段名和结构都还会改；中枢在 `https://w3id.org/influencial/ns` 发布词表的 JSON-LD 上下文（正本是 `be/app/vocab.py` 的 `CONTEXT`），跟着草案改。
 各接收端的行为是读它们的源码核过的。
 
 ## 1. 产品结构
@@ -57,17 +57,17 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 |---|---|---|
 | 标识 | `id` | `https://hub.example/items/{平台}/{原始号}`，永远不变，能取回（`application/activity+json`） |
 | 类型 | `type` | ActivityStreams 类型，可加 schema.org 类型：`["Image", "schema:Photograph"]`、`"Video"`、`"Article"`、`"Note"`、`"Collection"`…… |
-| 平台 | `one:platform` | 平台加内容类型的号，如 `zhihu.answer`、`piwigo.photo`、`piwigo.album`、`douban.review`、`github.repo`、`video.work` |
+| 平台 | `influencial:platform` | 平台加内容类型的号，如 `zhihu.answer`、`piwigo.photo`、`piwigo.album`、`douban.review`、`github.repo`、`video.work` |
 | 目标 | `url` | 具体地址：站内页面或跳转页 `/to/…`。生成和识别地址的模板、正则写在平台插件的定义里，不在每条条目上 |
 | 时间 | `published` | 带时区的时刻；只有日期的（出版年份等）写在类型自有字段里 |
 | 标题 | `name` | 可空（语录没有标题） |
 | 实质内容 | `content`、`attachment`、类型自有字段 | 文字放 `content`（HTML）；图、视频、音频放 `attachment`；别的结构用 schema.org 的属性（`exifData`、`contentLocation`、`license`、`isPartOf`、`hasPart`……），没有的才用 `one:` |
-| 作者 | `attributedTo` | 嵌入的 `Person`：`name`、`url`（平台上的主页）、`icon`、`one:platform` |
-| 热度 | `one:heat` | 数。每个平台在配置里写公式，把平台数据算成热度（知乎：赞同 : 收藏 = 1 : 20） |
-| 分类 | `one:category` | 字符串，分类池用（`book`、`movie`、`music`……） |
-| 地区限制 | `one:region` | 只给哪些地区、不给哪些地区（ISO 3166 代码，大陆是 `CN`）；选取时过滤 |
-| 地区版本 | `one:variant` | 见 4.3 |
-| 最近几条 | `one:recent` | 有序列表，容器带它自己最新的几条预览（仓库最新的三笔提交是 ForgeFed 的 `Commit`：`hash`、`summary`（说明的第一行）、`committed`，加 `one:branch`） |
+| 作者 | `attributedTo` | 嵌入的 `Person`：`name`、`url`（平台上的主页）、`icon`、`influencial:platform` |
+| 热度 | `influencial:heat` | 数。每个平台在配置里写公式，把平台数据算成热度（知乎：赞同 : 收藏 = 1 : 20） |
+| 分类 | `influencial:category` | 字符串，分类池用（`book`、`movie`、`music`……） |
+| 地区限制 | `influencial:region` | 只给哪些地区、不给哪些地区（ISO 3166 代码，大陆是 `CN`）；选取时过滤 |
+| 地区版本 | `influencial:variant` | 见 4.3 |
+| 最近几条 | `influencial:recent` | 有序列表，容器带它自己最新的几条预览（仓库最新的三笔提交是 ForgeFed 的 `Commit`：`hash`、`summary`（说明的第一行）、`committed`，加 `influencial:branch`） |
 
 已经写成条目的平台（`be/app/items.py`）：`weibo.quote`、`zhihu.excerpt`（schema.org 的 `Quotation`，`isPartOf` 指回答）、`zhihu.answer`（热度是赞同、收藏加权）、
 `douban.review`（`category` 是书影音，`itemReviewed` 是评的条目）、`wordpress.post`（`context` 是所在站点）、`mediawiki.page`、`wechat.article`、
@@ -89,12 +89,12 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 
 ### 4.3 地区版本（地理位置中立）
 
-同一个作品在不同平台各有一份时，条目带 `one:variant` 列表，渲染器按访客所在地区挑。视频是第一个用到的（所有者 2026-12-15 说这是产品特色）：
+同一个作品在不同平台各有一份时，条目带 `influencial:variant` 列表，渲染器按访客所在地区挑。视频是第一个用到的（所有者 2026-12-15 说这是产品特色）：
 
 ```json
-"one:variant": [
-  { "one:platform": "bilibili", "url": "https://www.bilibili.com/video/BV1xx…", "one:preferRegion": ["CN"] },
-  { "one:platform": "youtube",  "url": "https://www.youtube.com/watch?v=…",     "one:preferRegion": ["*"] }
+"influencial:variant": [
+  { "influencial:platform": "bilibili", "url": "https://www.bilibili.com/video/BV1xx…", "influencial:preferRegion": ["CN"] },
+  { "influencial:platform": "youtube",  "url": "https://www.youtube.com/watch?v=…",     "influencial:preferRegion": ["*"] }
 ]
 ```
 
@@ -103,17 +103,17 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 
 ## 5. 输出
 
-选取模块一次选取的结果，渲染器的输入。类型是 `one:Output`（同时是 AS2 的 `OrderedCollection`）：
+选取模块一次选取的结果，渲染器的输入。类型是 `influencial:Output`（同时是 AS2 的 `OrderedCollection`）：
 
 | 字段 | 说明 |
 |---|---|
-| `type` | `["OrderedCollection", "one:Output"]` |
-| `one:key` | 栏目在这个站上的号（`interests`），渲染器按它找到栏目 |
-| `one:site` | 来自哪个站（站点地址） |
-| `one:alias` | 发帖身份，`acct:` 地址（中枢账号或它在这个站的别名） |
-| `one:section` | 栏目：`name`、`one:icon`（图标名） |
-| `one:view` | 显示形态：`region`（区域，如「思想」）、`card`（卡片）、`feature`（单个代表作）、`list`（列表） |
-| `one:selection` | `{ "template": …, "result": … }`，`@json`：用的模板（第 6 节）和这一次的结果（哪个池子、硬币正反、分位……，池子图标和展示统计读它） |
+| `type` | `["OrderedCollection", "influencial:Output"]` |
+| `influencial:key` | 栏目在这个站上的号（`interests`），渲染器按它找到栏目 |
+| `influencial:site` | 来自哪个站（站点地址） |
+| `influencial:alias` | 发帖身份，`acct:` 地址（中枢账号或它在这个站的别名） |
+| `influencial:section` | 栏目：`name`、`influencial:icon`（图标名） |
+| `influencial:view` | 显示形态：`region`（区域，如「思想」）、`card`（卡片）、`feature`（单个代表作）、`list`（列表） |
+| `influencial:selection` | `{ "template": …, "result": … }`，`@json`：用的模板（第 6 节）和这一次的结果（哪个池子、硬币正反、分位……，池子图标和展示统计读它） |
 | `orderedItems` | 选中的条目，有顺序；内联或引用 |
 | `content` | 推荐语（可选）：发帖身份说的话，挂在「发帖身份 + 条目」上 |
 | `published` | 选取的时刻 |
@@ -157,11 +157,11 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 }
 ```
 
-第二个是现在知乎的规则（`fe/src/lib/ognb.ts` 的 `latestPlan`/`hotPlan`/`randomPlan`/`weightedPick`），第三个是照片改用热度和时间加权的样子。
+第二个是现在知乎的规则（`fe/src/lib/backend.ts` 的 `latestPlan`/`hotPlan`/`randomPlan`/`weightedPick`），第三个是照片改用热度和时间加权的样子。
 
 ## 7. 帖子（发射）
 
-联邦渲染器把一份输出包成 `Create{Note}`。Note 本身是写给长毛象、GoToSocial、Misskey、Takahē/NeoDB 看的退化版，完整内容在 `one:output` 里。
+联邦渲染器把一份输出包成 `Create{Note}`。Note 本身是写给长毛象、GoToSocial、Misskey、Takahē/NeoDB 看的退化版，完整内容在 `influencial:output` 里。
 
 | 字段 | 写法 |
 |---|---|
@@ -174,7 +174,7 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 | `contentMap` | 只放一种语言，内容跟 `content` 一样 |
 | `attachment` | 最多 4 个 |
 | `tag` | 署名提及（`Mention`，href 是 actor）、话题（`Hashtag`） |
-| `one:output` | 完整的输出（第 5 节），整块作为 JSON-LD 1.1 的 `@json` 值原样带：消息的 context 只定义 `one` 和 `one:output` 两项。词表并进消息 context 会跟别家的同名词撞（`featured` 长毛象系已经用了） |
+| `influencial:output` | 完整的输出（第 5 节），整块作为 JSON-LD 1.1 的 `@json` 值原样带：消息的 context 只定义 `one` 和 `influencial:output` 两项。词表并进消息 context 会跟别家的同名词撞（`featured` 长毛象系已经用了） |
 
 退化正文的规矩：
 
@@ -192,7 +192,7 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 
 ## 8. 中枢
 
-- 收到带 `one:output` 的帖子，按完整方式渲染（跟各站同一套网页渲染器）；没有的当普通帖子显示。
+- 收到带 `influencial:output` 的帖子，按完整方式渲染（跟各站同一套网页渲染器）；没有的当普通帖子显示。
 - 条目 `id` 能取回；引用型条目浏览时现取。条目后来被删，帖子页显示已删除。
 - 对外提供：actor、WebFinger（规范名和各站别名）、nodeinfo、帖子页、条目、别名主页、这份词表（`/ns`）。
 - 中继：订阅后收到的东西马上回 202 丢掉（仅广播，跟长毛象的做法一样）。
@@ -203,7 +203,7 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 ```json
 {
   "@context": ["https://www.w3.org/ns/activitystreams", {
-    "one": "https://one.gb.net/ns#", "one:output": { "@id": "one:output", "@type": "@json" },
+    "one": "https://w3id.org/influencial/ns#", "influencial:output": { "@id": "influencial:output", "@type": "@json" },
     "toot": "http://joinmastodon.org/ns#", "blurhash": "toot:blurhash"
   }],
   "id": "https://hub.example/posts/8f3k2",
@@ -216,8 +216,8 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
   "content": "<p><strong>京都·鸭川</strong></p><p>……</p><p><a class=\"u-url mention\" href=\"https://hub.example/@alice\">@alice@site.example</a></p>",
   "attachment": [{ "type": "Image", "mediaType": "image/jpeg", "url": "https://site.example/image/123", "name": "鸭川的傍晚", "width": 1024, "height": 683, "blurhash": "…" }],
   "tag": [{ "type": "Mention", "href": "https://hub.example/users/alice", "name": "@alice@site.example" }],
-  "one:output": {
-    "type": ["OrderedCollection", "one:Output"],
+  "influencial:output": {
+    "type": ["OrderedCollection", "influencial:Output"],
     "site": "https://site.example",
     "alias": "acct:alice@site.example",
     "section": { "name": "影像", "icon_name": "photo" },
@@ -249,7 +249,7 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 
 在测试站上（中枢的测试域名，加临时起的 GoToSocial、Misskey，和我们现有的 NeoDB）逐条核：
 
-- `@json` 的 `one:output` 经中继转发后，长毛象、Misskey、Takahē 验 `RsaSignature2017` 能不能通过；
+- `@json` 的 `influencial:output` 经中继转发后，长毛象、Misskey、Takahē 验 `RsaSignature2017` 能不能通过；
 - 署名提及在四家的实际样子（长毛象、Misskey 已读源码确认会认，GoToSocial 看客户端，Takahē 没核）；
 - 别名的 WebFinger 跳转在四家的搜索里能不能找到；
 - 50KB 上限下，一条带 4 张图、长正文和输出的帖子实际多大；

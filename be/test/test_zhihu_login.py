@@ -15,7 +15,7 @@ import creds, store, zhihu_login
 
 conn = store.connect(init=True)
 os.makedirs(env.data / "secrets", exist_ok=True)
-(env.data / "secrets" / "ognb.env").write_text("")
+(env.data / "secrets" / "influencial.env").write_text("")
 def status(): return store.job_statuses(conn)[zhihu_login.JOB]
 
 F = {"home": {}, "me": (200, {"id": "abc"}), "calls": [], "down": False}

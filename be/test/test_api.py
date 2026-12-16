@@ -43,7 +43,7 @@ ok(get("/v1/status")[0:2] == (503, {"error": "token_not_configured", "message": 
 os.makedirs(env.data / "secrets")
 HANDLE = env.extra_schema("PROD_")
 HANDLE += env.source_readonly()
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\n" + HANDLE)
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\n" + HANDLE)
 ok(get("/v1/status", token=None)[0] == 401, "missing token -> 401")
 ok(get("/v1/status", token="wrong")[0] == 401, "wrong token -> 401")
 
@@ -145,16 +145,16 @@ ok(len(wb) == 4 and all(int(x["id"][-1]) % 3 == 0 for x in wb) and wb[0]["url"] 
 ok(get("/v1/status")[1]["weibo"] == {"total": 12, "quotes": 4}, "status has weibo counts")
 
 # 预览站的令牌读的是同一个数据源；它自己的库没配时状态回 503，内容照读
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\nOGNB_PREVIEW_API_TOKEN=ptok\n" + HANDLE)
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_PREVIEW_API_TOKEN=ptok\n" + HANDLE)
 ok(get("/v1/zhihu/contents?limit=500", token="ptok")[1] == get("/v1/zhihu/contents?limit=500")[1]
    and get("/v1/zhihu/contents/answer/0", token="ptok")[1] == get("/v1/zhihu/contents/answer/0")[1],
    "preview token reads the same content")
 ok(get("/v1/status", token="ptok")[0:2] == (503, {"error": "site_db_not_configured", "message": "preview 站点的库还没配"})
    and get("/v1/douban/works", token="ptok")[0] == 503, "preview site db not configured -> 503 on status and works")
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\nOGNB_PREVIEW_API_TOKEN=tok\n" + HANDLE)
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_PREVIEW_API_TOKEN=tok\n" + HANDLE)
 ok(get("/v1/zhihu/contents?limit=1")[0:2] == (503, {"error": "token_misconfigured", "message": "两个站点的令牌不能相同"}),
    "same token for both sites -> refused, not silently prod")
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\nOGNB_PREVIEW_API_TOKEN=ptok\n" + HANDLE)
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_PREVIEW_API_TOKEN=ptok\n" + HANDLE)
 store.set_status(conn, "zhihu", "ok", "列表 130 条", items=130)
 ok(get("/v1/status")[1]["jobs"]["zhihu"] | {"at": 0, "last_ok": 0} == {"state": "ok", "message": "列表 130 条", "items": 130, "at": 0, "last_ok": 0},
    "status carries job statuses from the data source kv")
@@ -168,7 +168,7 @@ ok(get("/v1/home", token="ptok")[0] == 503, "home: preview site db not configure
 
 # 中枢发布的词表：只有我们自己的词，命名空间是 one.gb.net/ns#
 code, body, headers = get("/v1/one/context")
-ok(code == 200 and body["@context"]["one"] == "https://one.gb.net/ns#" and body["@context"]["platform"] == "one:platform"
+ok(code == 200 and body["@context"]["influencial"] == "https://w3id.org/influencial/ns#" and body["@context"]["platform"] == "influencial:platform"
    and "https://www.w3.org/ns/activitystreams" not in json.dumps(body), f"one context: {code}")
 
 srv.shutdown()

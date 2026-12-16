@@ -25,7 +25,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import store
-from one import raw_of
+from vocab import raw_of
 
 _rng = random.SystemRandom()
 BEIJING = timezone(timedelta(hours=8))

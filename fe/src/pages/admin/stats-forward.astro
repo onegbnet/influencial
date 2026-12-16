@@ -1,5 +1,5 @@
 ---
-// 后台「统计」的「站外转发」（所有者 2026-12-08 定的）：访问和首页展示由 ognb 转发给自托管的 Umami 和 GA4（be/app/forward.py），
+// 后台「统计」的「站外转发」（所有者 2026-12-08 定的）：访问和首页展示由后端转发给自托管的 Umami 和 GA4（be/app/forward.py），
 // 这里看发得怎么样、填 GA4 的衡量 ID 和 API secret。预览站、正式站分开：各在各的后台填，各发各的。
 import instance from '../../lib/instance';
 import When from '../../components/When.astro';
@@ -38,16 +38,16 @@ const ga4 = data?.targets.ga4;
 <Admin title="统计" active="stats" subtabs={[{ label: '访问', href: '/admin/stats', current: false }, { label: '项目展示与点击', href: '/admin/stats-items', current: false }, { label: '站外转发', href: '/admin/stats-forward', current: true }]}>
   <h2>站外转发</h2>
   <p class="admin-hint">
-    这个站的访问和首页展示由 ognb 转发给 Umami 和 Google Analytics，页面上不加它们的脚本，访客 IP 一起发。访问记下几分钟后发（跑了脚本的等停留时长，最多半小时）；
+    这个站的访问和首页展示由后端转发给 Umami 和 Google Analytics，页面上不加它们的脚本，访客 IP 一起发。访问记下几分钟后发（跑了脚本的等停留时长，最多半小时）；
     只发开启以后的数据，发不出去的重试 72 小时。预览站和正式站分开，各在各的后台设置。
     {instance.analyticsUrl && <>Umami 在 <a href={instance.analyticsUrl} target="_blank" rel="noopener">{new URL(instance.analyticsUrl).host}</a> 看。</>}
   </p>
   {saved && <p class="admin-alert">已保存。</p>}
   {data === null ? (
-    <p class="admin-alert admin-alert-strong">连不上 ognb，读不到转发状态。</p>
+    <p class="admin-alert admin-alert-strong">连不上后端，读不到转发状态。</p>
   ) : (
     <>
-      {!data.enabled && <p class="admin-alert admin-alert-strong">转发整个关着（ognb 的 config.json 里 analytics.enabled）。</p>}
+      {!data.enabled && <p class="admin-alert admin-alert-strong">转发整个关着（后端的 config.json 里 analytics.enabled）。</p>}
       <div class="admin-table forward-status">
         <table>
           <thead><tr><th></th>{rows.map((r) => <th>{r.name}</th>)}</tr></thead>

@@ -1,7 +1,7 @@
 """测试共用：连工作台上的 PG 测试库，每次跑用一个临时 schema，跑完删掉，不碰库里别的东西。
 
-测试库句柄是一个文件（一行一个 KEY=VALUE 的 PG* 变量），默认 ~/.config/ognb/pg-test.env，环境变量 OGNB_TEST_PG 可以指到别处。只读进本进程的环境变量交给 libpq，
-不复制到别处，也不打印。依赖装在 OGNB_TEST_PYLIB（默认 ~/.cache/ognb/pylib）。
+测试库句柄是一个文件（一行一个 KEY=VALUE 的 PG* 变量），默认 ~/.config/后端/pg-test.env，环境变量 INFLUENCIAL_TEST_PG 可以指到别处。只读进本进程的环境变量交给 libpq，
+不复制到别处，也不打印。依赖装在 INFLUENCIAL_TEST_PYLIB（默认 ~/.cache/后端/pylib）。
 """
 
 import os
@@ -13,8 +13,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 APP = HERE.parent / "app"
-HANDLE = Path(os.environ.get("OGNB_TEST_PG") or Path.home() / ".config" / "ognb" / "pg-test.env")
-PYLIB = Path(os.environ.get("OGNB_TEST_PYLIB") or Path.home() / ".cache" / "ognb" / "pylib")
+HANDLE = Path(os.environ.get("INFLUENCIAL_TEST_PG") or Path.home() / ".config" / "后端" / "pg-test.env")
+PYLIB = Path(os.environ.get("INFLUENCIAL_TEST_PYLIB") or Path.home() / ".cache" / "后端" / "pylib")
 
 
 class Env:
@@ -26,9 +26,9 @@ class Env:
             k, _, v = line.strip().partition("=")
             if k.startswith("PG") and v:
                 os.environ[k] = v.strip().strip("'\"")
-        self.data = Path(tempfile.mkdtemp(prefix="ognb-test-"))
-        self.schema = f"ognb_test_{uuid.uuid4().hex[:12]}"
-        os.environ["OGNB_DATA"] = str(self.data)
+        self.data = Path(tempfile.mkdtemp(prefix="influencial-test-"))
+        self.schema = f"influencial_test_{uuid.uuid4().hex[:12]}"
+        os.environ["INFLUENCIAL_DATA"] = str(self.data)
         os.environ["PGOPTIONS"] = f"-c search_path={self.schema}"
         sys.path.insert(0, str(APP))
         import deps
@@ -46,7 +46,7 @@ class Env:
     def extra_schema(self, prefix: str = "PROD_") -> str:
         """再建一个临时 schema（当某个站点的库用），跑完一起删掉。返回凭证文件里要写的那几行句柄。"""
         import psycopg
-        name = f"ognb_test_{uuid.uuid4().hex[:12]}"
+        name = f"influencial_test_{uuid.uuid4().hex[:12]}"
         with psycopg.connect(autocommit=True) as c:
             c.execute(f"CREATE SCHEMA {name}")
         self.schemas.append(name)

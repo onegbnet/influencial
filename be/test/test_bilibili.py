@@ -93,7 +93,7 @@ bilibili.Client._open = fake_open
 conn = store.connect(init=True)
 def status(): return store.job_statuses(conn)["bilibili"]
 os.makedirs(env.data / "secrets", exist_ok=True)
-SECRETS = env.data / "secrets" / "ognb.env"
+SECRETS = env.data / "secrets" / "influencial.env"
 SECRETS.write_text("")
 
 # wbi 签名：bilibili-API-collect 文档里的例子
@@ -201,7 +201,7 @@ bilibili_cid.run(conn)
 # API
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
-SECRETS.write_text("BILIBILI_SESSDATA=good\nOGNB_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
+SECRETS.write_text("BILIBILI_SESSDATA=good\nINFLUENCIAL_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
 
 
 def get(path):

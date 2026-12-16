@@ -36,7 +36,7 @@ r = zhihu.run(conn); ok(r == 600 and status()["state"] == "no_secret", f"no secr
 ok(not any(c.startswith("me ") for c in calls()), "no secret: no API calls")
 
 # 2 正常
-os.makedirs(D + "/secrets"); open(D + "/secrets/ognb.env", "w").write("ZHIHU_ACCESS_SECRET='good'\n")
+os.makedirs(D + "/secrets"); open(D + "/secrets/influencial.env", "w").write("ZHIHU_ACCESS_SECRET='good'\n")
 r = zhihu.run(conn); st = status()
 n = q1("SELECT COUNT(*) FROM zhihu_contents")
 b = q1("SELECT COUNT(*) FROM zhihu_contents WHERE body IS NOT NULL")
@@ -87,11 +87,11 @@ r = zhihu.run(conn); ok(status()["state"] == "quota" and r is None, f"list quota
 fx.pop("list_quota"); save()
 
 # 7 凭证失效：标 auth_invalid，凭证不换就不再调接口；换了就恢复
-open(D + "/secrets/ognb.env", "w").write("ZHIHU_ACCESS_SECRET=bad\n")
+open(D + "/secrets/influencial.env", "w").write("ZHIHU_ACCESS_SECRET=bad\n")
 r = zhihu.run(conn); ok(status()["state"] == "auth_invalid" and r == 600, f"bad secret -> {status()['state']}")
 before = len(calls()); zhihu.run(conn)
 ok(not any(c.startswith("me ") for c in calls()[before:]), "bad secret unchanged: no API calls")
-open(D + "/secrets/ognb.env", "w").write("ZHIHU_ACCESS_SECRET=good2\n")
+open(D + "/secrets/influencial.env", "w").write("ZHIHU_ACCESS_SECRET=good2\n")
 r = zhihu.run(conn); ok(status()["state"] == "ok", f"new secret -> {status()['state']}")
 st = store.job_statuses(conn)
 ok("good" not in json.dumps(st) and "bad" not in json.dumps(st).replace("bad_", ""), "job status has no secret values")

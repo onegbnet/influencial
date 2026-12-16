@@ -96,7 +96,7 @@ json.dump(config, open(common.CONFIG_FILE, "w"))
 
 import api, piwigo, store
 piwigo.ENV_FILE = env.data / "piwigo.env"
-piwigo.ENV_FILE.write_text("PIWIGO_READER=ognb\nPIWIGO_READER_PASSWORD=p\n")
+piwigo.ENV_FILE.write_text("PIWIGO_READER=后端\nPIWIGO_READER_PASSWORD=p\n")
 conn = store.connect(init=True)
 conn.execute("INSERT INTO flickr_photos (id, title, description, media, date_taken, uploaded_at, updated_at, tags, sizes, location, raw,"
              " first_seen_at, last_seen_at) VALUES ('123', '', '', 'photo', '', 0, 0, '[]', '{}', %s, '{}', 0, 0)",

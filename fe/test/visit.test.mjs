@@ -1,4 +1,4 @@
-// 测 src/lib/visit.ts：哪些请求记访问、爬虫过滤、交给 ognb 的内容、页面脚本回报的过滤。不联网。
+// 测 src/lib/visit.ts：哪些请求记访问、爬虫过滤、交给后端的内容、页面脚本回报的过滤。不联网。
 // 用法（在 fe/ 下）：node --experimental-strip-types test/visit.test.mjs
 import { isBotUA, shouldRecord, visitPayload, enrichBody, SKIP_COOKIE, REFRESH_HEADER, impressionVisit, impressionPayload } from '../src/lib/visit.ts';
 let fails = 0;

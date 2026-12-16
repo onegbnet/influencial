@@ -1,6 +1,6 @@
 ---
 // 相册页：/album/{id}。按 id 的格式认数据源（lib/media.ts，照 IvyPress 的做法）：纯数字是 Flickr，8 位以内的是 Piwigo。
-// 认不出的格式、ognb 说没有、已经删了或设为不公开的相册也回 404。
+// 认不出的格式、后端说没有、已经删了或设为不公开的相册也回 404。
 // 页面上（所有者定的）：相册名、更新日期和来源、封面大图（跟照片页的大图一样大）、描述、张数，下面是相册里全部照片的 75px 方块，
 // 不分页。点方块或封面，在相册页上面盖一层 PhotoSwipe 的浮层，从这一张起左右滑着看（public/media-lightbox.js）；浮层里每张照片
 // 上面是拍摄日期和来源、下面是标题，点照片进本站的照片页。没有脚本时方块和封面就是去照片页的链接。和照片页共用的样式在 styles/media.css。
@@ -12,7 +12,7 @@ import MediaBar from '../../components/MediaBar.astro';
 import CollectionCard from '../../components/CollectionCard.astro';
 import { mediaSource } from '../../lib/media';
 import { piwigoId } from '../../lib/redirects';
-import { flickrAlbum, flickrBigImage, bigImageStyle, bigImageSizes, flickrImageSrc, flickrText, takenDate } from '../../lib/ognb';
+import { flickrAlbum, flickrBigImage, bigImageStyle, bigImageSizes, flickrImageSrc, flickrText, takenDate } from '../../lib/backend';
 import { toLink } from '../../lib/to';
 import { isMainlandChina } from '../../lib/region';
 import '../../styles/media.css';

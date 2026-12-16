@@ -1,6 +1,6 @@
 """微信公众号：所有者自己的认证号的文章（官方接口，api.weixin.qq.com）。
 
-凭据是 AppID 和 AppSecret（所有者在公众号后台「设置与开发 → 基本配置」里取，在 ogn 后台「凭据」里填，不会自己过期；重置 Secret 才会换）。
+凭据是 AppID 和 AppSecret（所有者在公众号后台「设置与开发 → 基本配置」里取，在 后台「凭据」里填，不会自己过期；重置 Secret 才会换）。
 没有登录态要保活：每轮用它们换 access_token（`cgi-bin/stable_token`，2 小时有效；稳定版接口，同一个号在有效期内重复调用给同一个令牌，
 不会把别的进程的顶掉），令牌不存、不进日志和状态。调用方的出口 IP 要在公众号后台的「IP 白名单」里，不在名单里接口回 40164。
 文章从两处取（所有者的号 2026-11-24 实测：`freepublish`（已发布）和草稿箱都是空的，27 篇图文都在素材库里）：
@@ -82,7 +82,7 @@ def call(path: str, body: dict | None = None, **query) -> dict:
         if code in BAD_IP:
             raise AuthError(f"出口 IP 不在公众号的 IP 白名单里（{msg}）：要所有者在公众号后台「设置与开发 → 基本配置」的 IP 白名单里加上这个地址")
         if code in BAD_CREDS:
-            raise AuthError(f"AppID 或 AppSecret 不对（{code}）：要所有者在公众号后台核对、在 ogn 后台「凭据」里重新填")
+            raise AuthError(f"AppID 或 AppSecret 不对（{code}）：要所有者在公众号后台核对、在 后台「凭据」里重新填")
         if code in NO_PERMISSION:
             raise AuthError(f"这个公众号没有 {path} 接口的权限（{code}）：要所有者在公众号后台「设置与开发 → 接口权限」里看")
         raise FetchError(f"{path} 回错误 {code}：{msg}")
@@ -190,7 +190,7 @@ def _report(conn, state: str, message: str, **extra) -> None:
 def run(conn) -> int | None:
     appid, secret = creds.get("WECHAT_APPID"), creds.get("WECHAT_APPSECRET")
     if not appid or not secret:
-        _report(conn, "no_secret", "还没有公众号的 AppID 和 AppSecret：要所有者在公众号后台「设置与开发 → 基本配置」里取、在 ogn 后台「凭据」里填")
+        _report(conn, "no_secret", "还没有公众号的 AppID 和 AppSecret：要所有者在公众号后台「设置与开发 → 基本配置」里取、在 后台「凭据」里填")
         return RETRY
     started = now()
     try:

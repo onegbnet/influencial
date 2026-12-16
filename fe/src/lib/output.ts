@@ -1,8 +1,8 @@
-// ONE 联邦格式（仓库的 spec/README.md）在前端这一侧：ognb 的 /v1/home 每次请求现场选取首页各栏，给出「输出」；页面照输出渲染。
+// influencial 联邦格式（仓库的 spec/README.md）在前端这一侧：后端的 /v1/home 每次请求现场选取首页各栏，给出「输出」；页面照输出渲染。
 // 选取不在这里做（所有者 2026-12-15 定的：选取在后端，每次请求现场选，不预取），所以这份结果也不放边缘缓存。
 // 取不到就是取不到：首页显示出错页（所有者定的），不拿旧结果顶替。
 
-import { ognbFetch } from './ognb.ts';
+import { backendFetch } from './backend.ts';
 
 type Runtime = App.Locals['runtime'] | undefined;
 
@@ -100,7 +100,7 @@ export interface OneOutput {
   published: string;
 }
 
-// 首页等 ognb 选取最多等多久：平时一两百毫秒，ognb 刚重启、条目还没进缓存时要一两秒；等不到就是出错页，所以比别的请求宽一些。
+// 首页等后端选取最多等多久：平时一两百毫秒，后端刚重启、条目还没进缓存时要一两秒；等不到就是出错页，所以比别的请求宽一些。
 const HOME_TIMEOUT_MS = 6000;
 
 // 现场选取首页各栏。country 是 Cloudflare 给的访客国家代码；section 给了就只选那一栏。取不到返回 null。
@@ -108,7 +108,7 @@ export async function homeOutputs(runtime: Runtime, country: string | undefined,
   const q = new URLSearchParams();
   if (country) q.set('region', country);
   if (section) q.set('section', section);
-  const res = await ognbFetch(runtime, `/v1/home${q.size ? `?${q}` : ''}`, undefined, HOME_TIMEOUT_MS);
+  const res = await backendFetch(runtime, `/v1/home${q.size ? `?${q}` : ''}`, undefined, HOME_TIMEOUT_MS);
   if (!res?.ok) return null;
   try {
     const body = (await res.json()) as { outputs?: OneOutput[] };

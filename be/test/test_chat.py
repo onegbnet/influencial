@@ -50,7 +50,7 @@ class Fake(BaseHTTPRequestHandler):
         if tok != f"bot{TOKEN}":
             return self._json(401, {"ok": False, "error_code": 401, "description": "Unauthorized"})
         if method == "getMe":
-            return self._json(200, {"ok": True, "result": {"id": 42, "is_bot": True, "username": "ogn_test_bot"}})
+            return self._json(200, {"ok": True, "result": {"id": 42, "is_bot": True, "username": "test_bot"}})
         if method == "getUpdates":
             if state["conflict"]:
                 return self._json(409, {"ok": False, "error_code": 409, "description": "Conflict: terminated by other getUpdates request"})
@@ -87,7 +87,7 @@ threading.Thread(target=fake.serve_forever, daemon=True).start()
 telegram.API = f"http://127.0.0.1:{fake.server_address[1]}/"
 conn = store.connect(init=True)
 (env.data / "secrets").mkdir(exist_ok=True)
-SECRETS = env.data / "secrets" / "ognb.env"
+SECRETS = env.data / "secrets" / "influencial.env"
 SECRETS.write_text("")
 poller = telegram.Poller()
 
@@ -111,14 +111,14 @@ except telegram.NotReady:
 
 # ---- 填了令牌、还没绑定 ----
 ok(creds.set_value("telegram-token", TOKEN) == ("telegram",) and creds.get("TELEGRAM_BOT_TOKEN") == TOKEN, "token saved through creds")
-ok(poller.once() == 0 and status()["state"] == "need_login" and "@ogn_test_bot" in status()["message"], f"token but not bound -> need_login: {status()}")
-ok(telegram.bot(conn)["username"] == "ogn_test_bot" and TOKEN not in json.dumps(telegram.bot(conn)), "bot remembered without the token")
+ok(poller.once() == 0 and status()["state"] == "need_login" and "@test_bot" in status()["message"], f"token but not bound -> need_login: {status()}")
+ok(telegram.bot(conn)["username"] == "test_bot" and TOKEN not in json.dumps(telegram.bot(conn)), "bot remembered without the token")
 ok(not chat.ready(conn), "not ready until bound")
 
 # ---- 绑定：暗号对的那个才算；还没绑定时没绑上的回一句原因 ----
 p = telegram.pair(conn)
 code = p["link"].rsplit("=", 1)[1]
-ok(p["bot"] == "ogn_test_bot" and p["link"] == f"https://t.me/ogn_test_bot?start={code}" and p["code"] == code and len(code) >= 20,
+ok(p["bot"] == "test_bot" and p["link"] == f"https://t.me/test_bot?start={code}" and p["code"] == code and len(code) >= 20,
    f"pair link: {p}")
 upd(msg(555, 1, "/start wrong"))
 upd(msg(555, 2, "/start"))
@@ -202,7 +202,7 @@ inbox_srv = inbox.start(conn, port=0)
 config["inbox"]["url"] = f"http://127.0.0.1:{inbox_srv.server_address[1]}"
 config["chat"].update({"per_minute": 3, "per_day": 5, "site_per_day": 7})
 write_config()
-SECRETS.write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\nOGNB_PREVIEW_API_TOKEN=ptok\nOGNB_PREVIEW_ADMIN_TOKEN=padm\n"
+SECRETS.write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\nINFLUENCIAL_PREVIEW_API_TOKEN=ptok\nINFLUENCIAL_PREVIEW_ADMIN_TOKEN=padm\n"
                    + env.extra_schema("PROD_") + env.extra_schema("PREVIEW_") + env.source_readonly())
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
@@ -389,7 +389,7 @@ poller.once()
 
 # 仪表盘
 s, b = req("GET", "/v1/status", token="ptok")
-ok(s == 200 and b["chat"] == {"bot": "ogn_test_bot", "bound": False, "owner": None, "ready": False, "conversations": 6, "last_24h": 10},
+ok(s == 200 and b["chat"] == {"bot": "test_bot", "bound": False, "owner": None, "ready": False, "conversations": 6, "last_24h": 10},
    f"status: {b and b['chat']}")
 s, b = req("GET", "/v1/status", token="tok")
 ok(s == 200 and b["chat"]["conversations"] == 0, "the other site has its own conversations")

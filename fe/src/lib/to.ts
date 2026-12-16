@@ -1,6 +1,6 @@
 // 首页上去站外的链接一律写成本站的 /to/{去向}/{类型}/{id}，不直接写外站地址；真实地址只在这里拼。
 // 跳转页（pages/to/[...path].astro）照下面的表查出去处，显示 logo 加「正在去往<栏目>」，页面自己跳过去。
-// 只有知乎回答要问一下 ognb：选进思想的回答不在动态栏放（所有者定的），两栏点的都是同一个 /to/zhihu/answer/{号}，栏目按它现在在哪一栏算。
+// 只有知乎回答要问一下后端：选进思想的回答不在动态栏放（所有者定的），两栏点的都是同一个 /to/zhihu/answer/{号}，栏目按它现在在哪一栏算。
 // 跳转页是本站的普通页面，跟首页一样进访问统计：点了哪张卡片就是访问了哪个 /to/… 页面。
 // 改这张表就对所有已经发出去的链接生效。新接一个平台或一种内容类型，就在 ROUTES 里加一项。
 
@@ -135,7 +135,7 @@ export function resolveTo(pathname: string): Destination | null {
   return m ? { target: m.route.target(m.id, m.type), section: m.route.section, ...(m.route.direct ? { direct: true } : {}) } : null;
 }
 
-// 路径是去一部作品的专站的（/to/work/{条目号}）：给条目号，由跳转页向 ognb 要所有者填的地址；别的返回 null。
+// 路径是去一部作品的专站的（/to/work/{条目号}）：给条目号，由跳转页向后端要所有者填的地址；别的返回 null。
 export function workSiteId(pathname: string): string | null {
   const m = /^\/to\/work\/(\d{1,20})\/?$/.exec(pathname);
   return m ? m[1] : null;

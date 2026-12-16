@@ -1,6 +1,6 @@
-// 测 src/lib/ognb.ts：边缘缓存的几条路径、各平台的图片地址和图片代理、照片和视频的取数。不联网。首页的挑法在后端（be/test/test_home.py）。
-// 用法（在 fe/ 下）：node --experimental-strip-types test/ognb.test.mjs
-import { doubanWorks, doubanCoverSrc, doubanCover, flickrPhotos, flickrImageSrc, flickrBigImage, bigImageStyle, bigImageSizes, takenDate, flickrImage, flickrPhoto, flickrAlbum, flickrCoverSrc, flickrText, flickrPhotoImage, cleanWeibo, beijingDate, cleanSummary, pickVideo, pickedId, bilibiliCoverSrc, youtubeThumbSrc, bilibiliImage, youtubeImage, formatDuration, videoWork, zhihuCoverSrc, zhihuImage, wikiPath, inhouseImage, wordpressPost, wikiPage, instagramImage, instagramImageSrc, instagramBig, instagramTitle, instagramKind, instagramPost, wechatToId, doubanPhoto, instagramPosts } from '../src/lib/ognb.ts';
+// 测 src/lib/backend.ts：边缘缓存的几条路径、各平台的图片地址和图片代理、照片和视频的取数。不联网。首页的挑法在后端（be/test/test_home.py）。
+// 用法（在 fe/ 下）：node --experimental-strip-types test/backend.test.mjs
+import { doubanWorks, doubanCoverSrc, doubanCover, flickrPhotos, flickrImageSrc, flickrBigImage, bigImageStyle, bigImageSizes, takenDate, flickrImage, flickrPhoto, flickrAlbum, flickrCoverSrc, flickrText, flickrPhotoImage, cleanWeibo, beijingDate, cleanSummary, pickVideo, pickedId, bilibiliCoverSrc, youtubeThumbSrc, bilibiliImage, youtubeImage, formatDuration, videoWork, zhihuCoverSrc, zhihuImage, wikiPath, inhouseImage, wordpressPost, wikiPage, instagramImage, instagramImageSrc, instagramBig, instagramTitle, instagramKind, instagramPost, wechatToId, doubanPhoto, instagramPosts } from '../src/lib/backend.ts';
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 function fakeCache() {
@@ -17,7 +17,7 @@ globalThis.fetch = async (url, opts) => {
   if (mode === '500') return new Response('x', { status: 500 });
   return new Response(pool('new' + calls), { status: 200 });
 };
-const rt = (caches, env = { OGNB_API_TOKEN: 't' }) => ({ env, caches, ctx: { waitUntil: (p) => p } });
+const rt = (caches, env = { INFLUENCIAL_API_TOKEN: 't' }) => ({ env, caches, ctx: { waitUntil: (p) => p } });
 const O = 'https://example.org';
 
 let c = fakeCache();
@@ -32,13 +32,13 @@ const old = c.m.get(key);
 c.m.set(key, new Response(await old.text(), { headers: { 'x-edge-cache-fetched-at': String(Date.now() - 11 * 60 * 1000) } }));
 mode = 'down';
 items = await instagramPosts(rt(c), O);
-ok(items[0].id === 'answer:new1' && calls === 2, 'stale cache + ognb down -> stale pool');
+ok(items[0].id === 'answer:new1' && calls === 2, 'stale cache + 后端 down -> stale pool');
 mode = '500';
 items = await instagramPosts(rt(c), O);
-ok(items[0].id === 'answer:new1' && calls === 3, 'stale cache + ognb 500 -> stale pool');
+ok(items[0].id === 'answer:new1' && calls === 3, 'stale cache + 后端 500 -> stale pool');
 mode = 'ok';
 items = await instagramPosts(rt(c), O);
-ok(items[0].id === 'answer:new4' && calls === 4, 'stale cache + ognb ok -> new pool');
+ok(items[0].id === 'answer:new4' && calls === 4, 'stale cache + 后端 ok -> new pool');
 items = await instagramPosts(rt(c), O);
 ok(items[0].id === 'answer:new4' && calls === 4, 'refreshed pool is fresh again');
 
@@ -47,7 +47,7 @@ ok((await instagramPosts(rt(fakeCache()), O)).length === 0, 'no cache + down -> 
 const before = calls;
 ok((await instagramPosts(rt(fakeCache(), {}), O)).length === 0 && calls === before, 'no token -> no fetch, empty');
 mode = 'ok';
-ok((await instagramPosts({ env: { OGNB_API_TOKEN: "t" } }, O)).length === 1, 'no cache API at all -> still works');
+ok((await instagramPosts({ env: { INFLUENCIAL_API_TOKEN: "t" } }, O)).length === 1, 'no cache API at all -> still works');
 ok(!key.includes('t') || !key.includes('Bearer'), 'cache key has no token: ' + key);
 
 // 微博清洗：链接卡片、地点签到整段去掉；话题和 @ 留文字；表情留 alt；截断的半截标签去掉；转义还原
@@ -87,23 +87,23 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
     const r = await doubanCover(rt(c), `${O}/img/douban/${id}/${file}`, id, file);
     ok(r.status === 404, `cover rejects ${id}/${file}`);
   }
-  ok(seen.length === 0, 'rejected cover paths never reach ognb');
+  ok(seen.length === 0, 'rejected cover paths never reach 后端');
 
   const jpeg = new Uint8Array([0xff, 0xd8, 1, 2, 3]);
   reply = () => new Response(jpeg, { headers: { 'Content-Type': 'image/jpeg' } });
   let r = await doubanCover(rt(c), `${O}/img/douban/1/s9.jpg?x=1`, '1', 's9.jpg');
   const body = new Uint8Array(await r.arrayBuffer());
   ok(r.status === 200 && r.headers.get('Content-Type') === 'image/jpeg' && body.length === 5
-     && /max-age=31536000/.test(r.headers.get('Cache-Control')), 'cover from ognb');
+     && /max-age=31536000/.test(r.headers.get('Cache-Control')), 'cover from 后端');
   ok(seen[0] === 'https://api.example.org/v1/douban/covers/1/s9.jpg' && c.m.has(`${O}/img/douban/1/s9.jpg`), 'cover fetched and cached without query: ' + seen[0]);
   r = await doubanCover(rt(c), `${O}/img/douban/1/s9.jpg`, '1', 's9.jpg');
   r.headers.set('X-Test', '1');
   ok(r.status === 200 && seen.length === 1 && (await r.arrayBuffer()).byteLength === 5, 'cover from edge cache, headers writable');
 
   reply = () => new Response('{"error":"not_found"}', { status: 404 });
-  ok((await doubanCover(rt(fakeCache()), `${O}/img/douban/2/s8.jpg`, '2', 's8.jpg')).status === 404, 'ognb 404 -> 404');
+  ok((await doubanCover(rt(fakeCache()), `${O}/img/douban/2/s8.jpg`, '2', 's8.jpg')).status === 404, '后端 404 -> 404');
   reply = () => { throw new TypeError('fetch failed'); };
-  ok((await doubanCover(rt(fakeCache()), `${O}/img/douban/2/s8.jpg`, '2', 's8.jpg')).status === 502, 'ognb down -> 502');
+  ok((await doubanCover(rt(fakeCache()), `${O}/img/douban/2/s8.jpg`, '2', 's8.jpg')).status === 502, '后端 down -> 502');
   ok((await doubanCover(rt(fakeCache(), {}), `${O}/img/douban/2/s8.jpg`, '2', 's8.jpg')).status === 502, 'no token -> 502');
 }
 // Flickr：取样本、图片地址、拍摄日期、图片代理
@@ -141,22 +141,22 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
   reply = () => { throw new TypeError('fetch failed'); };
   ok((await flickrImage(rt(fakeCache()), O, '1/2_a_z.jpg')).status === 502, 'flickr down -> 502');
 }
-// 照片页、相册页取单条：有就给对象；ognb 说没有回 'missing'（也缓存）；连不上又没缓存回 'unavailable'，有旧的就用旧的
+// 照片页、相册页取单条：有就给对象；后端说没有回 'missing'（也缓存）；连不上又没缓存回 'unavailable'，有旧的就用旧的
 {
   const seen = [];
   let reply = () => new Response(JSON.stringify({ id: '500000000', title: 't', gone: false, albums: [] }));
   globalThis.fetch = async (url, opts) => { seen.push(url); if (opts.headers.Authorization !== 'Bearer t') throw new Error('bad auth header'); return reply(url); };
   const c = fakeCache();
   const p = await flickrPhoto(rt(c), O, '500000000');
-  ok(p.id === '500000000' && seen[0] === 'https://api.example.org/v1/flickr/photos/500000000' && c.m.has(`${O}/__ognb-cache/flickr-photo/500000000`), 'photo fetched and cached: ' + seen[0]);
+  ok(p.id === '500000000' && seen[0] === 'https://api.example.org/v1/flickr/photos/500000000' && c.m.has(`${O}/__backend-cache/flickr-photo/500000000`), 'photo fetched and cached: ' + seen[0]);
   ok((await flickrPhoto(rt(c), O, '500000000')).id === '500000000' && seen.length === 1, 'photo from cache');
   reply = () => new Response('{"error":"not_found"}', { status: 404 });
   const c2 = fakeCache();
-  ok(await flickrPhoto(rt(c2), O, '1') === 'missing' && c2.m.size === 1, 'ognb 404 -> missing, and remembered');
+  ok(await flickrPhoto(rt(c2), O, '1') === 'missing' && c2.m.size === 1, '后端 404 -> missing, and remembered');
   ok(await flickrPhoto(rt(c2), O, '1') === 'missing' && seen.length === 2, 'missing served from cache, no second request');
   reply = () => { throw new TypeError('fetch failed'); };
-  ok(await flickrPhoto(rt(fakeCache()), O, '2') === 'unavailable', 'ognb down, nothing cached -> unavailable');
-  // 相册不分页：ognb 一次最多给 500 张，多的接着往后取、接成一本；哪一段够不着整本就是 unavailable
+  ok(await flickrPhoto(rt(fakeCache()), O, '2') === 'unavailable', '后端 down, nothing cached -> unavailable');
+  // 相册不分页：后端一次最多给 500 张，多的接着往后取、接成一本；哪一段够不着整本就是 unavailable
   reply = (url) => {
     const offset = Number(new URL(url).searchParams.get('offset'));
     const photos = Array.from({ length: offset < 1000 ? 500 : 3 }, (_, i) => ({ id: String(offset + i) }));
@@ -204,10 +204,10 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
     l: { url: 'https://live.staticflickr.com/65535/500000000_abc_b.jpg', width: 1024, height: 683 },
     k: { url: 'https://live.staticflickr.com/65535/500000000_fed_k.jpg', width: 2048, height: 1365 },
     o: { url: 'https://live.staticflickr.com/65535/500000000_0ab_o.jpg', width: 6000, height: 4000 } } };
-  let ognb = () => new Response(JSON.stringify(photo));
+  let 后端 = () => new Response(JSON.stringify(photo));
   globalThis.fetch = async (url) => {
     seen.push(url);
-    if (url.startsWith('https://api.example.org/')) return ognb();
+    if (url.startsWith('https://api.example.org/')) return 后端();
     return new Response(new Uint8Array([0xff, 0xd8, url.length % 256]), { headers: { 'Content-Type': 'image/jpeg' } });
   };
   const c = fakeCache();
@@ -232,12 +232,12 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
   r = await flickrPhotoImage(rt(c), req('/image/500000000/z'), '500000000', 'z');
   ok(r.headers.get('Link') === null && r.headers.get('ETag') === '"500000000_abc_z"', 'other sizes are their own image');
   ok((await flickrPhotoImage(rt(c), req('/image/500000000/h'), '500000000', 'h')).status === 404, 'size the photo does not have -> 404');
-  ognb = () => new Response(JSON.stringify({ ...photo, id: '500000001', gone: true }));
+  后端 = () => new Response(JSON.stringify({ ...photo, id: '500000001', gone: true }));
   ok((await flickrPhotoImage(rt(fakeCache()), req('/image/500000001'), '500000001', null)).status === 404, 'gone photo -> 404');
-  ognb = () => new Response('{"error":"not_found"}', { status: 404 });
+  后端 = () => new Response('{"error":"not_found"}', { status: 404 });
   ok((await flickrPhotoImage(rt(fakeCache()), req('/image/500000002'), '500000002', null)).status === 404, 'not in the table -> 404');
-  ognb = () => { throw new TypeError('fetch failed'); };
-  ok((await flickrPhotoImage(rt(fakeCache()), req('/image/500000003'), '500000003', null)).status === 503, 'ognb down, nothing cached -> 503');
+  后端 = () => { throw new TypeError('fetch failed'); };
+  ok((await flickrPhotoImage(rt(fakeCache()), req('/image/500000003'), '500000003', null)).status === 503, '后端 down, nothing cached -> 503');
 }
 // 图床不给大的那档（429）：往小一档退，给得出图；429 记一阵，这期间不再去问；退下来的浏览器只缓存一小时
 {
@@ -321,18 +321,18 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
   const asked = [];
   globalThis.fetch = async (url) => { asked.push(url); return new Response(JSON.stringify(both)); };
   const one = await videoWork(rt(fakeCache()), O, 'BV1aaaaaaaaa');
-  ok(one.bilibili.bvid === 'BV1aaaaaaaaa' && asked.join() === 'https://api.example.org/v1/videos/BV1aaaaaaaaa', 'single video fetched from ognb: ' + asked.join(' '));
+  ok(one.bilibili.bvid === 'BV1aaaaaaaaa' && asked.join() === 'https://api.example.org/v1/videos/BV1aaaaaaaaa', 'single video fetched from 后端: ' + asked.join(' '));
 }
 
 {
   const { validateAndDecodePathname } = await import('../node_modules/astro/dist/core/util/pathname.js');
   const paths = ['C++示例', 'Effective Modern C++', '但以理书-3:18', 'a/b,c;d@e$f&g=h', '论语'].map(wikiPath);
   ok(paths.join(' ') === '/wiki/C++%E7%A4%BA%E4%BE%8B /wiki/Effective_Modern_C++ /wiki/%E4%BD%86%E4%BB%A5%E7%90%86%E4%B9%A6-3:18 /wiki/a/b,c;d@e$f&g=h /wiki/%E8%AE%BA%E8%AF%AD'
-     && wikiPath('a?b#c') === '/wiki/a%3Fb%23c', 'wiki path: spaces to underscores, same safe characters as ognb: ' + paths.join(' '));
+     && wikiPath('a?b#c') === '/wiki/a%3Fb%23c', 'wiki path: spaces to underscores, same safe characters as 后端: ' + paths.join(' '));
   ok(paths.every((p) => { try { validateAndDecodePathname(p); return true; } catch { return false; } }), 'wiki paths pass Astro\'s pathname check');
 }
 
-// 文章、条目：按地址取，ognb 说没有是 missing
+// 文章、条目：按地址取，后端说没有是 missing
 {
   const asked = [];
   globalThis.fetch = async (url) => { asked.push(url); return url.endsWith('/404') || url.includes('%E6%B2%A1') ? new Response('{}', { status: 404 }) : new Response(JSON.stringify({ title: 't', html: '<p>x</p>' })); };
@@ -342,7 +342,7 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
      && asked.at(-1) === 'https://api.example.org/v1/mediawiki/pages/C%2B%2B%20%E7%A4%BA%E4%BE%8B', 'wiki page fetched with the title encoded: ' + asked.at(-1));
 }
 
-// 正文里的图：只认上传目录、维基 images 目录的样子，原样把编码过的路径交给 ognb；只带图片出去
+// 正文里的图：只认上传目录、维基 images 目录的样子，原样把编码过的路径交给后端；只带图片出去
 {
   const asked = [];
   globalThis.fetch = async (url) => {
@@ -360,8 +360,8 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
   const n = asked.length;
   const bad = await Promise.all([img('/img/wp/../secrets/x.jpg', 'wp'), img('/img/wp/sites/3/x.jpg', 'wp'), img('/img/mw/9/9a/%2E%2E/x', 'mw'),
                                  img('/img/mw/9/9a/a/b/c', 'mw'), img('/img/mw/%E0%A4%A', 'mw')]);
-  ok(bad.every((x) => x.status === 404) && asked.length === n, 'paths of other shapes 404 without asking ognb');
-  ok((await img('/img/wp/2010/07/missing.png', 'wp')).status === 404 && (await img('/img/wp/2010/07/html.png', 'wp')).status === 502, 'ognb 404 -> 404; not an image -> 502');
+  ok(bad.every((x) => x.status === 404) && asked.length === n, 'paths of other shapes 404 without asking 后端');
+  ok((await img('/img/wp/2010/07/missing.png', 'wp')).status === 404 && (await img('/img/wp/2010/07/html.png', 'wp')).status === 502, '后端 404 -> 404; not an image -> 502');
 }
 
 // Instagram：图的本站地址和大图、标题、图片代理
@@ -385,17 +385,17 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
   for (const id of ['', 'abc', '1', '17900000000000001/x', '../x']) {
     ok((await instagramImage(rt(c), `${O}/img/instagram/${id}`, id)).status === 404, `instagram image rejects "${id}"`);
   }
-  ok(seen.length === 0, 'rejected instagram ids never reach ognb');
+  ok(seen.length === 0, 'rejected instagram ids never reach 后端');
   reply = () => new Response(new Uint8Array([0x89, 0x50, 1]), { headers: { 'Content-Type': 'image/png', 'X-Secret': 'x' } });
   let r = await instagramImage(rt(c), `${O}/img/instagram/17900000000000001?x=1`, '17900000000000001');
   ok(r.status === 200 && r.headers.get('Content-Type') === 'image/png' && !r.headers.get('X-Secret') && /max-age=2592000/.test(r.headers.get('Cache-Control'))
-     && seen[0] === 'https://api.example.org/v1/instagram/images/17900000000000001' && c.m.has(`${O}/img/instagram/17900000000000001`), 'instagram image from ognb, kept 30 days, cached without the query');
+     && seen[0] === 'https://api.example.org/v1/instagram/images/17900000000000001' && c.m.has(`${O}/img/instagram/17900000000000001`), 'instagram image from 后端, kept 30 days, cached without the query');
   r = await instagramImage(rt(c), `${O}/img/instagram/17900000000000001`, '17900000000000001');
   ok(r.status === 200 && seen.length === 1, 'instagram image from the edge cache');
   reply = () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } });
   ok((await instagramImage(rt(fakeCache()), `${O}/img/instagram/17900000000000002`, '17900000000000002')).status === 502, 'not an image -> 502');
   reply = () => new Response(null, { status: 404 });
-  ok((await instagramImage(rt(fakeCache()), `${O}/img/instagram/17900000000000003`, '17900000000000003')).status === 404, 'ognb 404 -> 404');
+  ok((await instagramImage(rt(fakeCache()), `${O}/img/instagram/17900000000000003`, '17900000000000003')).status === 404, '后端 404 -> 404');
   reply = () => Response.json({ shortcode: 'AAAAAAAAAAA', media: 'photo', gone: false });
   ok((await instagramPost(rt(fakeCache()), O, 'AAAAAAAAAAA')).shortcode === 'AAAAAAAAAAA' && seen.at(-1) === 'https://api.example.org/v1/instagram/posts/AAAAAAAAAAA', 'instagram post by shortcode');
   reply = () => new Response(null, { status: 404 });
@@ -434,7 +434,7 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
   ok(seen.at(-1).includes('/v1/piwigo/random'), 'the random pool refreshes after 10 minutes');
 }
 
-// Piwigo 的照片：各尺寸经 ognb 取对应的一档；srcset 里同一个宽度只列一次
+// Piwigo 的照片：各尺寸经后端取对应的一档；srcset 里同一个宽度只列一次
 {
   const d = (kind, width) => ({ url: `piwigo:${kind}`, width, height: Math.round((width * 2) / 3) });
   const sizes = { sq: d('square', 150), t: d('thumb', 100), s: d('2small', 240), n: d('xsmall', 320), w: d('small', 400),
@@ -468,11 +468,11 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
   ok((await get('l', { 'If-None-Match': '"v1"' })).status === 304, 'browser has this version -> 304');
   age();
   r = await get('l');
-  ok(r.status === 200 && (await r.text()) === 'img' && seen.at(-1) === '/v1/piwigo/images/7?size=l 带版本', 'after a while ask ognb with the version, unchanged -> keep the copy');
+  ok(r.status === 200 && (await r.text()) === 'img' && seen.at(-1) === '/v1/piwigo/images/7?size=l 带版本', 'after a while ask 后端 with the version, unchanged -> keep the copy');
   age();
   mode = 'down';
-  ok((await get('l')).status === 200, 'ognb down -> the old copy');
-  ok((await get('z')).status === 502, 'ognb down, nothing cached -> 502');
+  ok((await get('l')).status === 200, '后端 down -> the old copy');
+  ok((await get('z')).status === 502, '后端 down, nothing cached -> 502');
   mode = 'gone';
   ok((await get('l')).status === 404, 'photo taken off the site -> 404');
 }
@@ -490,7 +490,7 @@ ok(cleanSummary('一个说[图片]  另一个 [公式]说\n完') === '一个说 
   const photo = (id) => doubanPhoto(rt(cache), `${O}/img/douban-photo/${id}?x=1`, id);
   let r = await photo('2934888760');
   ok(r.status === 200 && r.headers.get('Content-Type') === 'image/jpeg' && seen.some((u) => u.endsWith('/v1/douban/photos/2934888760')) && cache.m.has(`${O}/img/douban-photo/2934888760`),
-     'a chosen photo is fetched from ognb and cached without the query');
+     'a chosen photo is fetched from 后端 and cached without the query');
   const n = seen.length;
   r = await photo('2934888747');
   ok(r.status === 404 && seen.length === n, 'a gallery photo nobody chose -> 404, the photo is never asked for');

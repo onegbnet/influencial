@@ -6,7 +6,7 @@ export default {
   person: 'Site Owner',
   domain: 'example.org',
   email: 'hi@example.org',
-  // ognb 接口的地址（环境变量 OGNB_API_BASE 优先）。
+  // 后端 接口的地址（环境变量 INFLUENCIAL_API_BASE 优先）。
   api: 'https://api.example.org',
   adminName: '示例的世界',
   // logo 和图标：'ccs-asset:…' 是 ccs 资产包里的文件，'/…' 是 public/ 下的文件，别的当 jsDelivr 上的路径。
@@ -15,7 +15,7 @@ export default {
     favicon: '/logo.svg',
     appleTouchIcon: '/logo.svg',
   },
-  // 跳转页要拼外站地址用的公开账号号，跟 ognb 的 config.json 里是同一批。
+  // 跳转页要拼外站地址用的公开账号号，跟 后端 的 config.json 里是同一批。
   accounts: {
     bilibiliMid: '200000002',
     githubOrg: 'exampleorg',

@@ -5,7 +5,7 @@
 // 看大图不放按钮（所有者定的），点大图就是。
 // 紧跟在大图后面放，给了 big（就是那张大图）就跟它一样宽、左右边和它对齐（styles/media.css 的 .photo-bar-row）；没有大图就占满正文栏。
 import Icon from './Icon.astro';
-import { bigImageStyle, type FlickrBigImage } from '../lib/ognb';
+import { bigImageStyle, type FlickrBigImage } from '../lib/backend';
 
 interface Props {
   big?: FlickrBigImage | null;

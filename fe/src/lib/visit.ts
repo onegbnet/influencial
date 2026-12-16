@@ -1,5 +1,5 @@
-// 访问统计的前端一半（后端在 ognb 的 visits.py，后台的统计页看结果）。所有者定的「两种都要」：
-// - 渲染页面时就记一条（middleware.ts 用这里的函数判断、拼好，交给 ognb 的 POST /v1/admin/visits）：
+// 访问统计的前端一半（后端在后端的 visits.py，后台的统计页看结果）。所有者定的「两种都要」：
+// - 渲染页面时就记一条（middleware.ts 用这里的函数判断、拼好，交给后端的 POST /v1/admin/visits）：
 //   页面上的统计脚本被广告拦截挡掉也照样有；
 // - 页面上的统计脚本（public/visit.js）带着这一条的编号回报屏幕宽度、触屏点数、是否自动化浏览器、标题和停留时长，
 //   经 /api/visit 补进同一条，不另记一条——脚本没被挡时不会重复计数。
@@ -9,7 +9,7 @@
 export const REFRESH_HEADER = 'X-Home-Refresh';
 
 // 这台设备不进统计（所有者自己的手机、电脑）：后台统计页上开关，存在这个 cookie 里。
-export const SKIP_COOKIE = 'ogn_no_stats';
+export const SKIP_COOKIE = 'influencial_no_stats';
 
 // 明显的爬虫、命令行工具、监控探针按 UA 先挡掉（它们大多不跑脚本，靠脚本认不出来）。
 const BOT_UA = /bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|preview|curl|wget|python|httpx|go-http|java\/|okhttp|axios|node-fetch|headless|lighthouse|pingdom|uptime|monitor|scanner|^$/i;
@@ -44,12 +44,12 @@ interface Geo {
   colo?: string; latitude?: string; longitude?: string;
 }
 
-// 交给 ognb 的这一条（POST /v1/admin/visits 的请求体）。cf 是 Cloudflare 随请求给的地理信息。
+// 交给后端的这一条（POST /v1/admin/visits 的请求体）。cf 是 Cloudflare 随请求给的地理信息。
 export function visitPayload(id: string, request: Request, url: URL, cf: Geo | undefined) {
   const h = request.headers;
   return {
     id,
-    // 统计只看后台所在的那个主机名（预览站每次发布另有一个地址；预览站和正式站本来就各写各的库，ognb 按令牌分）。
+    // 统计只看后台所在的那个主机名（预览站每次发布另有一个地址；预览站和正式站本来就各写各的库，后端按令牌分）。
     host: url.hostname,
     path: url.pathname,
     query: url.search,
@@ -66,7 +66,7 @@ export function visitPayload(id: string, request: Request, url: URL, cf: Geo | u
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// 页面脚本回报的（/api/visit 收到的）→ 补进 ognb 的那一条。只转认得的字段，编号不对就不转。
+// 页面脚本回报的（/api/visit 收到的）→ 补进后端的那一条。只转认得的字段，编号不对就不转。
 export function enrichBody(raw: unknown): { id: string; body: Record<string, number | string> } | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
@@ -82,7 +82,7 @@ export function enrichBody(raw: unknown): { id: string; body: Record<string, num
 // ---- 展示统计（所有者 2026-11-24 要的）：首页每次选中展示一个项目记一次，点进详情是访问统计里那一页的访问。 ----
 // 记在首页那次访问名下：正常打开首页就是这次访问的编号（middleware.ts 定的 locals.visitId）；「换一批」就地换出来的没有新的访问，
 // 带着页面自己的访问编号（REFRESH_HEADER 头），这一批记在原来那次访问名下（同样过爬虫、预取、标了不统计的设备这几关）。
-// 爬虫在 ognb 统计时按那次访问有没有被页面脚本认出是自动化浏览器排除。
+// 爬虫在后端统计时按那次访问有没有被页面脚本认出是自动化浏览器排除。
 export interface ImpressionItem {
   kind: string;
   id: string;
@@ -99,7 +99,7 @@ export function impressionVisit(request: Request, url: URL, visitId: string | un
   return UUID.test(h) && recordable(request, url) ? { visit: h.toLowerCase(), via: 'refresh' } : null;
 }
 
-// 交给 ognb 的 POST /v1/admin/impressions 的请求体；一次最多 100 个项目（ognb 的上限，首页一屏远不到）。
+// 交给后端的 POST /v1/admin/impressions 的请求体；一次最多 100 个项目（后端的上限，首页一屏远不到）。
 // scope 是换一批换的哪里（all 或栏目名），只有 refresh 给；record 是首页这次访问本身（visitPayload），打开首页时跟展示一起记。
 export function impressionPayload(visit: string, via: 'load' | 'refresh', host: string, items: ImpressionItem[],
   more: { scope?: string; record?: ReturnType<typeof visitPayload> } = {}) {

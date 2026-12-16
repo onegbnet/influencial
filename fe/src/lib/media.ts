@@ -18,7 +18,7 @@ export function mediaSource(id: string): MediaSource | null {
 
 // 裸图 /image/{id}/{尺寸} 的尺寸，从小到大（所有者定的，大小都是 Flickr 的含义）：square 是 150 的方图（Flickr 的 large-square），
 // 其余按长边：thumbnail 100、small 240、320、400、medium 500、640、800、large 1024、1600、2048；不给原图。
-// 简写是 Flickr「全部尺寸」页地址里的字母（也是 ognb 接口里各档的键名），全名是 Flickr 的英文叫法小写、空格换连字符。
+// 简写是 Flickr「全部尺寸」页地址里的字母（也是后端接口里各档的键名），全名是 Flickr 的英文叫法小写、空格换连字符。
 export const FLICKR_IMG_SIZES = [
   { key: 'sq', name: 'square' },
   { key: 't', name: 'thumbnail' },

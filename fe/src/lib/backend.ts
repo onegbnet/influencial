@@ -1,9 +1,9 @@
-// 从 ognb（后端数据源）取数据，接口约定见 be/README.md「API」。
+// 从后端（后端数据源）取数据，接口约定见 be/README.md「API」。
 //
-// ognb 跑在所有者家里的宽带上，够不着是会发生的事，所以取回来的随机池放进边缘缓存：
-// 10 分钟内直接用（后台勾选这类小数据是 1 分钟，见 FRESH_ADMIN_MS）；过了新鲜期去 ognb 换一批，换不到就接着用旧的；连旧的都没有就返回空数组，
+// 后端跑在所有者家里的宽带上，够不着是会发生的事，所以取回来的随机池放进边缘缓存：
+// 10 分钟内直接用（后台勾选这类小数据是 1 分钟，见 FRESH_ADMIN_MS）；过了新鲜期去后端换一批，换不到就接着用旧的；连旧的都没有就返回空数组，
 // 由页面决定不显示这一栏——不拿占位数据冒充真实内容。
-// 令牌 OGNB_API_TOKEN 是 Pages 项目的 secret（运维 放的）；OGNB_API_BASE 只给本地调试指到别的地址。
+// 令牌 INFLUENCIAL_API_TOKEN 是 Pages 项目的 secret（运维 放的）；INFLUENCIAL_API_BASE 只给本地调试指到别的地址。
 
 import { staleOnError, keepForever } from '../../../../ccs/mjs/runtime/edge-cache.mjs';
 import { mediaSource, FLICKR_IMG_SIZES, type ImageSizeParam, defaultImgSize, FLICKR_DEFAULT_IMG_SIZE, type FlickrImgSize } from './media.ts';
@@ -12,9 +12,9 @@ import instance from './instance.ts';
 const DEFAULT_BASE = instance.api;
 const FRESH_MS = 10 * 60 * 1000;
 // 所有者在后台改的、数据又很小的东西（WordPress 和公众号勾选的文章、思想栏的知乎摘录、代表作品、视频配对）：保存以后想马上在首页看到，
-// 新鲜期只有 1 分钟；随机抽样的大池子（Flickr、知乎、豆瓣评论……）不是手动改的，还是 10 分钟，少去问 ognb。
+// 新鲜期只有 1 分钟；随机抽样的大池子（Flickr、知乎、豆瓣评论……）不是手动改的，还是 10 分钟，少去问后端。
 const FRESH_ADMIN_MS = 60 * 1000;
-// 旧池子在缓存里最多留多久：ognb 断得再久，这段时间里页面也还有东西可显示。
+// 旧池子在缓存里最多留多久：后端断得再久，这段时间里页面也还有东西可显示。
 const KEEP_SECONDS = 7 * 24 * 3600;
 const TIMEOUT_MS = 2500;
 
@@ -32,17 +32,17 @@ export interface ZhihuItem {
   favorite_count: number;
   has_body: boolean;
   gone: boolean;
-  // 按 ognb 当前权重算的「最火」分数。
+  // 按后端当前权重算的「最火」分数。
   hot_score: number;
 }
 
 type Runtime = App.Locals['runtime'] | undefined;
 
-// 三个池子：最新（最近 days 天内发布的）、最火（「最火」分数前 top 名，分数的权重在 ognb 的 config.json）、
+// 三个池子：最新（最近 days 天内发布的）、最火（「最火」分数前 top 名，分数的权重在后端的 config.json）、
 // 随机（全部里随机抽的样本）。
 export type PoolKind = 'latest' | 'hot' | 'random';
 
-// 思想栏的知乎摘录：所有者在后台从知乎回答里手动摘的，每条是原文里连续的一段（ognb 保存时核过一字不差）或整篇（全文选录），
+// 思想栏的知乎摘录：所有者在后台从知乎回答里手动摘的，每条是原文里连续的一段（后端保存时核过一字不差）或整篇（全文选录），
 // 只给现在能放的（回答还在、原文里还找得到这一段）。跳转页按它判断一篇回答现在算在思想栏还是动态栏（首页挑哪条在后端）。
 export interface ZhihuThought {
   // 回答的条目号，跟 ZhihuItem.id 一样是 "answer:<回答号>"。
@@ -84,7 +84,7 @@ export interface DoubanWork {
   // 出版年份，豆瓣没填就是空串。
   year: string;
   url: string;
-  // 封面在豆瓣图床上的文件名；ognb 还没下载到就是 null。
+  // 封面在豆瓣图床上的文件名；后端还没下载到就是 null。
   cover: string | null;
   // 封面的像素尺寸，页面按它先占好位置，图还没加载时卡片宽度就是对的。
   cover_width: number | null;
@@ -94,7 +94,7 @@ export interface DoubanWork {
   // 所有者在后台给这部作品填的展示信息（2026-11-25 要的）：intro 作品说明（填了就代替豆瓣上的简介）、photo 配图（豆瓣人物图库里选的一张）、
   // link 作品专站链接（可空）。没填的是空串、null。
   showcase: DoubanShowcase;
-  // 下面是豆瓣单本书接口给的详细信息，ognb 还没取到时是空串、空列表。
+  // 下面是豆瓣单本书接口给的详细信息，后端还没取到时是空串、空列表。
   subtitle: string;
   authors: string[];
   translators: string[];
@@ -110,7 +110,7 @@ export function doubanWorks(runtime: Runtime, origin: string): Promise<DoubanWor
   return cachedItems<DoubanWork>(runtime, origin, '/v1/douban/works', 'douban-works', FRESH_ADMIN_MS);
 }
 
-// Flickr 的尺寸，用 Flickr「全部尺寸」页的字母（见 lib/media.ts 的 FLICKR_IMG_SIZES）；ognb 只取到 k，另有原图 o。
+// Flickr 的尺寸，用 Flickr「全部尺寸」页的字母（见 lib/media.ts 的 FLICKR_IMG_SIZES）；后端只取到 k，另有原图 o。
 export type FlickrSize = 'sq' | 'q' | 't' | 's' | 'n' | 'w' | 'm' | 'z' | 'c' | 'l' | 'h' | 'k' | 'o';
 
 export interface FlickrPhoto {
@@ -149,7 +149,7 @@ export interface FlickrAlbum {
   gone: boolean;
 }
 
-// 拍摄参数（ognb 的 flickr_details 从 flickr.photos.getExif 取的）：camera 是 Flickr 认出的相机名，
+// 拍摄参数（后端的 flickr_details 从 flickr.photos.getExif 取的）：camera 是 Flickr 认出的相机名，
 // tags 是 EXIF 字段名到 Flickr 给的原样文本（ExifTool 的写法）。所有者设成不公开的两样都空。
 export interface FlickrExif {
   camera: string;
@@ -223,13 +223,13 @@ export interface FlickrAlbumPage extends FlickrAlbum {
   next_offset: number | null;
 }
 
-// ognb 一次最多给多少张（be/app/api.py 的 MAX_LIMIT）。
+// 后端一次最多给多少张（be/app/api.py 的 MAX_LIMIT）。
 const ALBUM_CHUNK = 500;
 
-// 照片页、相册页取的一条：ognb 说没有是 'missing'（页面回 404），ognb 够不着又没有旧的是 'unavailable'（页面回 503）。
+// 照片页、相册页取的一条：后端说没有是 'missing'（页面回 404），后端够不着又没有旧的是 'unavailable'（页面回 503）。
 export type Fetched<T> = T | 'missing' | 'unavailable';
 
-// 照片、相册、照片流 Flickr 和 Piwigo 共用一套类型和函数：ognb 给的结构一样（be/app/piwigo.py），按号的格式认是哪一边的。
+// 照片、相册、照片流 Flickr 和 Piwigo 共用一套类型和函数：后端给的结构一样（be/app/piwigo.py），按号的格式认是哪一边的。
 export type PhotoSource = 'flickr' | 'piwigo';
 
 export function photoSource(id: string): PhotoSource {
@@ -241,8 +241,8 @@ export function flickrPhoto(runtime: Runtime, origin: string, id: string): Promi
   return cachedOne<FlickrPhotoPage>(runtime, origin, `/v1/${s}/photos/${id}`, `${s}-photo/${id}`);
 }
 
-// 相册页不分页（所有者定的），一次取全部照片：ognb 一次最多给 ALBUM_CHUNK 张，多的接着往后取，每一段各自放边缘缓存；
-// 哪一段 ognb 说没有或者够不着，整本就按那样算。
+// 相册页不分页（所有者定的），一次取全部照片：后端一次最多给 ALBUM_CHUNK 张，多的接着往后取，每一段各自放边缘缓存；
+// 哪一段后端说没有或者够不着，整本就按那样算。
 export async function flickrAlbum(runtime: Runtime, origin: string, id: string): Promise<Fetched<FlickrAlbumPage>> {
   let album: FlickrAlbumPage | null = null;
   let offset = 0;
@@ -286,14 +286,14 @@ export async function flickrAlbums(runtime: Runtime, origin: string): Promise<Fl
   return own.length > 0 ? own : cachedItems<FlickrAlbum>(runtime, origin, '/v1/flickr/albums', 'flickr-albums');
 }
 
-// Instagram：所有者账号发的帖子（图片、视频、轮播），属于「影像」栏。ognb 把图下载存着（Instagram 的图地址会过期），
+// Instagram：所有者账号发的帖子（图片、视频、轮播），属于「影像」栏。后端把图下载存着（Instagram 的图地址会过期），
 // 页面经本站的图片代理 /img/instagram/{图号}（pages/img/instagram/[id].ts → instagramImage）取。视频只有封面，点了去 Instagram 看。
 // 大陆访客整个看不到 Instagram（所有者 2026-11-24 定的）：页面、图片、首页的格子都按 cf.country 过滤，见各处的 isMainlandChina。
 export interface InstagramImage {
   // 媒体号（图片代理地址里的那个），不是帖子的 shortcode。
   id: string;
   media: 'photo' | 'video';
-  // ognb 下载下来了没有；没有的没有图。
+  // 后端下载下来了没有；没有的没有图。
   available: boolean;
   width: number | null;
   height: number | null;
@@ -350,8 +350,8 @@ export function instagramTitle(post: Pick<InstagramPost, 'caption' | 'media'>, f
 const IG_IMAGE_ID = /^\d{5,30}$/;
 const IG_IMAGE_KEEP_SECONDS = 30 * 24 * 3600;
 
-// 图片代理：边缘缓存里有就直接给，没有就找 ognb 要、放进缓存（ccs 的 keepForever）。只认纯数字的图号，ognb 只给现有帖子的图：
-// 帖子删了回 404（缓存里已有的最多再留 30 天）。ognb 说没有回 404，够不着回 502。
+// 图片代理：边缘缓存里有就直接给，没有就找后端要、放进缓存（ccs 的 keepForever）。只认纯数字的图号，后端只给现有帖子的图：
+// 帖子删了回 404（缓存里已有的最多再留 30 天）。后端说没有回 404，够不着回 502。
 export async function instagramImage(runtime: Runtime, requestUrl: string, id: string): Promise<Response> {
   if (!IG_IMAGE_ID.test(id)) return new Response(null, { status: 404 });
   const u = new URL(requestUrl);
@@ -362,7 +362,7 @@ export async function instagramImage(runtime: Runtime, requestUrl: string, id: s
     maxAge: IG_IMAGE_KEEP_SECONDS,
     waitUntil: waitUntilOf(runtime),
     load: async () => {
-      const r = await ognbFetch(runtime, `/v1/instagram/images/${id}`);
+      const r = await backendFetch(runtime, `/v1/instagram/images/${id}`);
       if (!r?.ok) return r;
       const type = r.headers.get('Content-Type') ?? '';
       // 只带图片本身和它的类型出去。
@@ -373,8 +373,8 @@ export async function instagramImage(runtime: Runtime, requestUrl: string, id: s
 }
 
 // Wikimedia Commons：所有者上传的图片和视频，现在还有 Wikipedia 页面在用的（所有者 2026-12-06 要的，属于「影像」栏，仅供海外：大陆访客首页不取不抽、
-// 图片回 404，见各处的 isMainlandChina）。ognb 把缩略图下载存着，页面经本站的图片代理 /img/commons/{文件号}（pages/img/commons/[id].ts → commonsImage）取。
-// 点卡片经跳转页去用到它的 Wikipedia 页面（ognb 给的 pages 里排第一的，英文、中文、日文版优先）。视频也只有一张静态图，叠播放键。
+// 图片回 404，见各处的 isMainlandChina）。后端把缩略图下载存着，页面经本站的图片代理 /img/commons/{文件号}（pages/img/commons/[id].ts → commonsImage）取。
+// 点卡片经跳转页去用到它的 Wikipedia 页面（后端给的 pages 里排第一的，英文、中文、日文版优先）。视频也只有一张静态图，叠播放键。
 export interface CommonsPage {
   // 域名，如 zh.wikipedia.org。
   wiki: string;
@@ -385,7 +385,7 @@ export interface CommonsPage {
 const COMMONS_IMAGE_ID = /^\d{1,15}$/;
 const COMMONS_IMAGE_KEEP_SECONDS = 30 * 24 * 3600;
 
-// 图片代理：边缘缓存里有就直接给，没有就找 ognb 要、放进缓存。只认纯数字的文件号，ognb 只给现在还有页面在用的；没有回 404，够不着回 502。
+// 图片代理：边缘缓存里有就直接给，没有就找后端要、放进缓存。只认纯数字的文件号，后端只给现在还有页面在用的；没有回 404，够不着回 502。
 export async function commonsImage(runtime: Runtime, requestUrl: string, id: string): Promise<Response> {
   if (!COMMONS_IMAGE_ID.test(id)) return new Response(null, { status: 404 });
   const u = new URL(requestUrl);
@@ -396,7 +396,7 @@ export async function commonsImage(runtime: Runtime, requestUrl: string, id: str
     maxAge: COMMONS_IMAGE_KEEP_SECONDS,
     waitUntil: waitUntilOf(runtime),
     load: async () => {
-      const r = await ognbFetch(runtime, `/v1/commons/images/${id}`);
+      const r = await backendFetch(runtime, `/v1/commons/images/${id}`);
       if (!r?.ok) return r;
       const type = r.headers.get('Content-Type') ?? '';
       return type.startsWith('image/') ? new Response(await r.arrayBuffer(), { headers: { 'Content-Type': type } }) : null;
@@ -405,8 +405,8 @@ export async function commonsImage(runtime: Runtime, requestUrl: string, id: str
   return res?.ok ? res : new Response(null, { status: res?.status === 404 ? 404 : 502 });
 }
 
-// GitHub：站长组织（ognb 的 github.org）的公开仓库，后台「内容」的「兴趣」Tab 全部列出（lib/admin.ts），勾选了的才在首页「兴趣」栏列出
-// （所有者 2026-11-26 定的，勾选存在各站点的库里）。首页那一栏用的是后端现场选取的结果（lib/one.ts），不是这个。
+// GitHub：站长组织（后端的 github.org）的公开仓库，后台「内容」的「兴趣」Tab 全部列出（lib/admin.ts），勾选了的才在首页「兴趣」栏列出
+// （所有者 2026-11-26 定的，勾选存在各站点的库里）。首页那一栏用的是后端现场选取的结果（lib/output.ts），不是这个。
 export interface GithubRepo {
   // GitHub 的仓库号（改了名不变），勾选按它存。
   id: number;
@@ -429,8 +429,8 @@ export interface GithubRepo {
   commits: { sha: string; message: string; date: string | null; branch: string }[];
 }
 
-// 对话框（components/Chat.astro）这时候能不能用：ognb 说机器人填了令牌、绑定了所有者、还在收消息。按后台改的小数据算，1 分钟新鲜：
-// 所有者刚绑定好，最晚 1 分钟后菜单里就是「对话」；机器人停了也最晚 1 分钟后退回邮件。问不到就当不能用：消息要经 ognb 转，
+// 对话框（components/Chat.astro）这时候能不能用：后端说机器人填了令牌、绑定了所有者、还在收消息。按后台改的小数据算，1 分钟新鲜：
+// 所有者刚绑定好，最晚 1 分钟后菜单里就是「对话」；机器人停了也最晚 1 分钟后退回邮件。问不到就当不能用：消息要经后端转，
 // 它连不上时对话框发不出去，所以旧的回答只留 2 分钟，不像内容那样长期顶着用。
 export async function chatReady(runtime: Runtime, origin: string): Promise<boolean> {
   const r = await cachedOne<{ ready: boolean }>(runtime, origin, '/v1/chat/ready', 'chat-ready', FRESH_ADMIN_MS, 120);
@@ -450,12 +450,12 @@ export function wechatToId(url: string): string | null {
   return /^[A-Za-z0-9_=-]+~\d+~\d+~[0-9a-f]{32}$/.test(id) ? id : null;
 }
 
-// 视频（所有者定的）：B站和 YouTube 上同一个素材各一份，所有者在后台手工配对（ognb 的对照表，各站点自己的）；
+// 视频（所有者定的）：B站和 YouTube 上同一个素材各一份，所有者在后台手工配对（后端的对照表，各站点自己的）；
 // 看哪一份按访客在哪定——大陆看 B站、境外看 YouTube；只在 B站的大家都看 B站，只在 YouTube 的大陆访客看不到（pickVideo）。
 export interface BiliVideo {
   bvid: string;
   aid: number;
-  // 第一 P 的 cid，嵌入播放器要带；ognb 还没取到是 null。
+  // 第一 P 的 cid，嵌入播放器要带；后端还没取到是 null。
   cid: number | null;
   title: string;
   description: string;
@@ -690,14 +690,14 @@ export function flickrCoverSrc(album: FlickrAlbum, size: FlickrSize): string | n
   return album.primary && hasImage(album.cover?.[size]?.url) ? `/image/${album.primary}/${size}` : null;
 }
 
-// 这一档有没有图：Flickr 图床上的文件，或 Piwigo 的（ognb 给的是 piwigo:{档名}）。
+// 这一档有没有图：Flickr 图床上的文件，或 Piwigo 的（后端给的是 piwigo:{档名}）。
 function hasImage(url: string | undefined): boolean {
   return !!url && (url.startsWith('piwigo:') || flickrPath(url) !== null);
 }
 
-// Piwigo 的裸图：各尺寸简写在 ognb 里对着最接近的一档缩略图，经 ognb 现取、在边缘缓存。不写尺寸给默认档，要原图、3K 以上的给最大一档。
-// 地址里不带版本：缓存下来 FRESH_MS 之内直接给，过了带着 ETag 问一次（撤下的、换过的这时生效），ognb 够不着给旧的。
-// 一张图只问这一次、不先取照片详情，公开不公开由 ognb 在取图时核对：相册页一次几百张小图。
+// Piwigo 的裸图：各尺寸简写在后端里对着最接近的一档缩略图，经后端现取、在边缘缓存。不写尺寸给默认档，要原图、3K 以上的给最大一档。
+// 地址里不带版本：缓存下来 FRESH_MS 之内直接给，过了带着 ETag 问一次（撤下的、换过的这时生效），后端够不着给旧的。
+// 一张图只问这一次、不先取照片详情，公开不公开由后端在取图时核对：相册页一次几百张小图。
 const FETCHED_AT = 'X-Fetched-At';
 // 几百张同时要的时候排在后面的得多等。
 const IMAGE_TIMEOUT_MS = 15 * 1000;
@@ -710,7 +710,7 @@ async function piwigoPhotoImage(runtime: Runtime, request: Request, id: string, 
   let image = cache ? await cache.match(key) : undefined;
   if (!image || Date.now() - Number(image.headers.get(FETCHED_AT)) >= FRESH_MS) {
     const have = image?.headers.get('ETag');
-    const r = await ognbFetch(runtime, `/v1/piwigo/images/${id}?size=${pick}`, undefined, IMAGE_TIMEOUT_MS, have ? { 'If-None-Match': have } : {});
+    const r = await backendFetch(runtime, `/v1/piwigo/images/${id}?size=${pick}`, undefined, IMAGE_TIMEOUT_MS, have ? { 'If-None-Match': have } : {});
     if (r?.status === 404) return new Response(null, { status: 404 });
     const from = r?.status === 304 ? image : r?.ok && r.headers.get('Content-Type')?.startsWith('image/') ? r : undefined;
     if (from) {
@@ -740,13 +740,13 @@ async function piwigoPhotoImage(runtime: Runtime, request: Request, id: string, 
   return new Response(image.body, { status: 200, headers });
 }
 
-// 自己的视频 /clip/{照片号}.mp4（pages/clip/[file].ts）：只给公开的视频；播放器要的那一段（Range）原样转给 ognb，边收边给。
+// 自己的视频 /clip/{照片号}.mp4（pages/clip/[file].ts）：只给公开的视频；播放器要的那一段（Range）原样转给后端，边收边给。
 export async function piwigoClip(runtime: Runtime, request: Request, id: string): Promise<Response> {
   const photo = await flickrPhoto(runtime, new URL(request.url).origin, id);
   if (photo === 'unavailable') return new Response(null, { status: 503 });
   if (photo === 'missing' || photo.gone || photo.media !== 'video') return new Response(null, { status: 404 });
   const range = request.headers.get('Range');
-  const r = await ognbFetch(runtime, `/v1/piwigo/videos/${id}`, undefined, VIDEO_TIMEOUT_MS, range ? { Range: range } : {});
+  const r = await backendFetch(runtime, `/v1/piwigo/videos/${id}`, undefined, VIDEO_TIMEOUT_MS, range ? { Range: range } : {});
   if (!r || (!r.ok && r.status !== 416)) return new Response(null, { status: r?.status === 404 ? 404 : 502 });
   const headers = new Headers({ 'Cache-Control': 'public, max-age=86400' });
   for (const name of ['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges']) {
@@ -861,14 +861,14 @@ export async function doubanPhoto(runtime: Runtime, requestUrl: string, id: stri
     maxAge: COVER_KEEP_SECONDS,
     waitUntil: waitUntilOf(runtime),
     load: async () => {
-      const r = await ognbFetch(runtime, `/v1/douban/photos/${id}`);
+      const r = await backendFetch(runtime, `/v1/douban/photos/${id}`);
       return r?.ok ? new Response(await r.arrayBuffer(), { headers: { 'Content-Type': 'image/jpeg' } }) : r;
     },
   });
   return res?.ok ? res : new Response(null, { status: res?.status === 404 ? 404 : 502 });
 }
 
-// 书封面的本站地址。豆瓣图床防盗链，浏览器直接拿不到，所以封面由 ognb 下载存着，
+// 书封面的本站地址。豆瓣图床防盗链，浏览器直接拿不到，所以封面由后端下载存着，
 // 页面经本站的图片代理 /img/douban/{条目号}/{文件名}（pages/img/douban/[id]/[file].ts → doubanCover）取。
 export function doubanCoverSrc(work: DoubanWork): string | null {
   return work.cover ? `/img/douban/${work.id}/${work.cover}` : null;
@@ -879,8 +879,8 @@ const COVER_FILE = /^s\d+\.jpg$/;
 // 地址里带着封面在图床上的文件名，豆瓣换了封面地址就变，同一个地址的图不会变，可以一直缓存。
 const COVER_KEEP_SECONDS = 365 * 24 * 3600;
 
-// 图片代理：边缘缓存里有就直接给，没有就找 ognb 要、放进缓存（ccs 的 keepForever）。只认条目号加图床文件名这种路径，
-// 不替别的地址转发。ognb 说没有回 404，ognb 够不着回 502。
+// 图片代理：边缘缓存里有就直接给，没有就找后端要、放进缓存（ccs 的 keepForever）。只认条目号加图床文件名这种路径，
+// 不替别的地址转发。后端说没有回 404，后端够不着回 502。
 export async function doubanCover(runtime: Runtime, requestUrl: string, id: string, file: string): Promise<Response> {
   if (!COVER_ID.test(id) || !COVER_FILE.test(file)) return new Response(null, { status: 404 });
   const u = new URL(requestUrl);
@@ -891,8 +891,8 @@ export async function doubanCover(runtime: Runtime, requestUrl: string, id: stri
     maxAge: COVER_KEEP_SECONDS,
     waitUntil: waitUntilOf(runtime),
     load: async () => {
-      const r = await ognbFetch(runtime, `/v1/douban/covers/${id}/${file}`);
-      // 只带图片本身和它的类型出去，ognb 那边的其它响应头不往外传。
+      const r = await backendFetch(runtime, `/v1/douban/covers/${id}/${file}`);
+      // 只带图片本身和它的类型出去，后端那边的其它响应头不往外传。
       return r?.ok ? new Response(await r.arrayBuffer(), { headers: { 'Content-Type': 'image/jpeg' } }) : r;
     },
   });
@@ -903,10 +903,10 @@ function waitUntilOf(runtime: Runtime): ((p: Promise<unknown>) => void) | undefi
   return runtime?.ctx ? (p) => runtime.ctx.waitUntil(p) : undefined;
 }
 
-// 带令牌请求 ognb 的一个接口。没配令牌、超时、网络错误都返回 null，由调用的地方兜底。
-// 公开的读接口用 OGNB_API_TOKEN；/v1/admin/ 下的（后台的设置和访问统计，读写都算）用另一个令牌 OGNB_ADMIN_TOKEN，
-// ognb 那边只认它。write 是写请求的方法和 JSON 请求体。
-export async function ognbFetch(
+// 带令牌请求后端的一个接口。没配令牌、超时、网络错误都返回 null，由调用的地方兜底。
+// 公开的读接口用 INFLUENCIAL_API_TOKEN；/v1/admin/ 下的（后台的设置和访问统计，读写都算）用另一个令牌 INFLUENCIAL_ADMIN_TOKEN，
+// 后端那边只认它。write 是写请求的方法和 JSON 请求体。
+export async function backendFetch(
   runtime: Runtime,
   apiPath: string,
   write?: { method: 'PUT' | 'POST'; body: unknown },
@@ -914,12 +914,12 @@ export async function ognbFetch(
   extra: Record<string, string> = {},
 ): Promise<Response | null> {
   const env = runtime?.env as Record<string, string | undefined> | undefined;
-  const token = apiPath.startsWith('/v1/admin/') ? env?.OGNB_ADMIN_TOKEN : env?.OGNB_API_TOKEN;
+  const token = apiPath.startsWith('/v1/admin/') ? env?.INFLUENCIAL_ADMIN_TOKEN : env?.INFLUENCIAL_API_TOKEN;
   if (!token) return null;
   // 取不到时记一行，Cloudflare 的实时日志里看得到原因；只记路径（查询串里有对话暗号），404 是正常的「没有」。
-  const what = `ognb ${write?.method ?? 'GET'} ${apiPath.split('?')[0]}`;
+  const what = `后端 ${write?.method ?? 'GET'} ${apiPath.split('?')[0]}`;
   try {
-    const res = await fetch(`${env?.OGNB_API_BASE || DEFAULT_BASE}${apiPath}`, {
+    const res = await fetch(`${env?.INFLUENCIAL_API_BASE || DEFAULT_BASE}${apiPath}`, {
       method: write?.method ?? 'GET',
       headers: { Authorization: `Bearer ${token}`, ...(write ? { 'Content-Type': 'application/json' } : {}), ...extra },
       body: write ? JSON.stringify(write.body) : undefined,
@@ -933,18 +933,18 @@ export async function ognbFetch(
   }
 }
 
-// 从 ognb 取一组条目，按文件开头说的规则放边缘缓存（ccs 的 staleOnError）：新鲜就直接用，过期去换，换不到用旧的，
+// 从后端取一组条目，按文件开头说的规则放边缘缓存（ccs 的 staleOnError）：新鲜就直接用，过期去换，换不到用旧的，
 // 都没有返回空数组。cacheName 只用来拼缓存的键（挂在本站 origin 下，不会被访问到），不带令牌。
 async function cachedItems<T>(runtime: Runtime, origin: string, apiPath: string, cacheName: string, freshMs = FRESH_MS): Promise<T[]> {
   const text = await staleOnError({
     cache: runtime?.caches?.default,
-    key: `${origin}/__ognb-cache/${cacheName}`,
+    key: `${origin}/__backend-cache/${cacheName}`,
     freshMs,
     keepSeconds: KEEP_SECONDS,
     contentType: 'application/json',
     waitUntil: waitUntilOf(runtime),
     load: async () => {
-      const res = await ognbFetch(runtime, apiPath);
+      const res = await backendFetch(runtime, apiPath);
       if (!res?.ok) return null;
       const body = await res.text();
       // 不是 JSON 就当没取到（会抛），不拿坏的换掉旧池子。
@@ -955,23 +955,23 @@ async function cachedItems<T>(runtime: Runtime, origin: string, apiPath: string,
   return text ? (JSON.parse(text) as { items: T[] }).items : [];
 }
 
-// 中枢发布的词表（pages/ns.ts）：正本在 ognb（be/app/one.py），几乎不变，照常 10 分钟新鲜期。
+// 中枢发布的词表（pages/ns.ts）：正本在后端（be/app/vocab.py），几乎不变，照常 10 分钟新鲜期。
 export function oneContext(runtime: Runtime, origin: string): Promise<Fetched<Record<string, unknown>>> {
   return cachedOne<Record<string, unknown>>(runtime, origin, '/v1/one/context', 'one-context');
 }
 
-// 从 ognb 取一个对象（单张照片、单本相册），跟 cachedItems 一样放边缘缓存。ognb 说没有（404）也缓存下来（存成 JSON 的 null），
-// 免得每次打开一个不存在的地址都去问 ognb。
+// 从后端取一个对象（单张照片、单本相册），跟 cachedItems 一样放边缘缓存。后端说没有（404）也缓存下来（存成 JSON 的 null），
+// 免得每次打开一个不存在的地址都去问后端。
 async function cachedOne<T>(runtime: Runtime, origin: string, apiPath: string, cacheName: string, freshMs = FRESH_MS, keepSeconds = KEEP_SECONDS): Promise<Fetched<T>> {
   const text = await staleOnError({
     cache: runtime?.caches?.default,
-    key: `${origin}/__ognb-cache/${cacheName}`,
+    key: `${origin}/__backend-cache/${cacheName}`,
     freshMs,
     keepSeconds,
     contentType: 'application/json',
     waitUntil: waitUntilOf(runtime),
     load: async () => {
-      const res = await ognbFetch(runtime, apiPath);
+      const res = await backendFetch(runtime, apiPath);
       if (res?.status === 404) return 'null';
       if (!res?.ok) return null;
       const body = await res.text();
@@ -1056,9 +1056,9 @@ export function cleanSummary(summary: string): string {
 }
 
 // ---- 所有者自己的两个编辑后台：WordPress（博客）和 MediaWiki（维基） ----
-// 两个后台前面有门禁、公众进不去，内容经 ognb 给本站渲染：文章页 /{站点}/{文章号}、条目页 /wiki/{标题}（pages/[site]/、pages/wiki/）。
-// 文章只给后台勾选了的（按令牌认站点，正式站、预览站各勾各的）；维基暂时整个不显示（ognb 的 mediawiki.on_site），条目一律没有。
-// 正文里的图经本站 /img/wp/…、/img/mw/… 取（ognb 到内网现取）。正文 ognb 整理过：链接、图换成了本站的地址，本站没有的去掉了（be/app/inhouse_html.py）。
+// 两个后台前面有门禁、公众进不去，内容经后端给本站渲染：文章页 /{站点}/{文章号}、条目页 /wiki/{标题}（pages/[site]/、pages/wiki/）。
+// 文章只给后台勾选了的（按令牌认站点，正式站、预览站各勾各的）；维基暂时整个不显示（后端的 mediawiki.on_site），条目一律没有。
+// 正文里的图经本站 /img/wp/…、/img/mw/… 取（后端到内网现取）。正文后端整理过：链接、图换成了本站的地址，本站没有的去掉了（be/app/inhouse_html.py）。
 
 export interface WordpressPost {
   // 站点在多站点里的路径（asahi、journal……），本站文章页的地址用它。
@@ -1090,7 +1090,7 @@ export interface WikiEntry {
   title: string;
   display_title: string;
   excerpt: string;
-  // 创建时间（第一版的时间）；ognb 还没补上的是 null，用最后编辑的时间。
+  // 创建时间（第一版的时间）；后端还没补上的是 null，用最后编辑的时间。
   created_at: string | null;
   edited_at: string;
   categories: string[];
@@ -1114,13 +1114,13 @@ export function wikiPage(runtime: Runtime, origin: string, title: string): Promi
   return cachedOne<WikiPage>(runtime, origin, `/v1/mediawiki/pages/${encodeURIComponent(title)}`, `wiki-page/${encodeURIComponent(title)}`);
 }
 
-// 条目页的地址：/wiki/ 后面是标题，空格写成下划线。路径里本来就合法的字符（/ : @ $ & + , ; =）不转义，跟 ognb 的 wiki_path 一样（正文里的链接是它拼的）：
+// 条目页的地址：/wiki/ 后面是标题，空格写成下划线。路径里本来就合法的字符（/ : @ $ & + , ; =）不转义，跟后端的 wiki_path 一样（正文里的链接是它拼的）：
 // Astro 匹配路由前先 decodeURI，解码后还剩 %2B 这种它不解的编码、而别的字符又解码过，就当成多重编码回 404（C++示例 就是这样）。
 export function wikiPath(title: string): string {
   return '/wiki/' + encodeURIComponent(title.replace(/ /g, '_')).replace(/%(?:2F|3A|40|24|26|2B|2C|3B|3D)/g, (m) => decodeURIComponent(m));
 }
 
-// 正文里的图：/img/wp/{上传目录下的路径}、/img/mw/{维基 images 目录下的路径}，只认这两种目录的样子，经 ognb 取（ognb 再按表核一遍）。
+// 正文里的图：/img/wp/{上传目录下的路径}、/img/mw/{维基 images 目录下的路径}，只认这两种目录的样子，经后端取（后端再按表核一遍）。
 // 同一个地址的图会变（维基可以传新版覆盖同名文件），边缘缓存只留一天。
 const INHOUSE_PATH = {
   wp: /^(?:sites\/\d+\/)?\d{4}\/\d{2}\/[^/]+$/,
@@ -1147,7 +1147,7 @@ export async function inhouseImage(runtime: Runtime, requestUrl: string, kind: k
     maxAge: INHOUSE_KEEP_SECONDS,
     waitUntil: waitUntilOf(runtime),
     load: async () => {
-      const r = await ognbFetch(runtime, INHOUSE_API[kind] + encoded);
+      const r = await backendFetch(runtime, INHOUSE_API[kind] + encoded);
       const type = r?.headers.get('Content-Type') ?? '';
       if (!r?.ok) return r;
       return type.startsWith('image/') ? new Response(await r.arrayBuffer(), { headers: { 'Content-Type': type } }) : null;

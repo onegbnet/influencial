@@ -4,11 +4,11 @@ import { SECTION_KEY } from '../../lib/sections';
 import { brandUrl } from '../../lib/brand';
 import Base from '../../layouts/Base.astro';
 import { resolveTo, zhihuAnswerOf, workSiteId } from '../../lib/to';
-import { zhihuThoughts, doubanWorks } from '../../lib/ognb';
+import { zhihuThoughts, doubanWorks } from '../../lib/backend';
 const t = Astro.locals.t;
 
 // 跳转页：/to/… 按 lib/to.ts 的对照表查出去处，对不上的回 404。
-// 例外是 /to/work/{条目号}：作品专站的地址是所有者在后台填的、存在 ognb 里，这里问 ognb 要（只认那部作品现在填着的地址，没填的 404）。
+// 例外是 /to/work/{条目号}：作品专站的地址是所有者在后台填的、存在后端里，这里问后端要（只认那部作品现在填着的地址，没填的 404）。
 // 停 DELAY_MS 毫秒自动跳（所有者定的半秒），由 public/to-redirect.js 做：meta refresh 只认整秒，停不了半秒。
 // 关了 JS 的浏览器退回 <noscript> 里的 meta refresh，向上取整到秒。链接留给不想等的人点。
 // 对照表里标了 direct 的不出这张页面：服务端直接 302 过去，这次点击照样记进访问统计（middleware.ts）。

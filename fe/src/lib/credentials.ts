@@ -1,6 +1,6 @@
 import instance from './instance.ts';
 // 抓取（和对话框的 Telegram 机器人）用到的凭据：每样是什么、哪些任务用、怎么拿到、怎么填。后台仪表盘「凭据」一节照这份显示，所有者记不住取法，失效时照着做。
-// 凭据由抓取进程自己存、自己续（所有者 2026-11-04 定的，不经运维）：值在后台粘贴、B站扫码登录，都经 ognb 转给抓取进程（be/app/creds.py）。
+// 凭据由抓取进程自己存、自己续（所有者 2026-11-04 定的，不经运维）：值在后台粘贴、B站扫码登录，都经后端转给抓取进程（be/app/creds.py）。
 // id 跟 be/app/creds.py 的编号一样。文字里 `…` 显示成代码，网址显示成链接（见 credentialText）。
 
 export interface Credential {
@@ -92,7 +92,7 @@ export const CREDENTIALS: Credential[] = [
     lifetime: '不会自己过期；在 Flickr 上删了应用或停用了 key 才失效。',
     steps: [
       '登录 Flickr，打开 https://www.flickr.com/services/apps/by/me ，这里列着你建过的应用。',
-      '点进 ogn 用的那个应用，页面上的 Key 就是（Secret 现在用不上，不用填）。',
+      '点进本站用的那个应用，页面上的 Key 就是（Secret 现在用不上，不用填）。',
       '列表是空的或者应用删了，就申请一个新的非商业用途的 key：Flickr 现在只给 Pro 会员申请。',
     ],
     notes: [],
@@ -136,7 +136,7 @@ export const CREDENTIALS: Credential[] = [
       '用管理员微信扫码登录 https://mp.weixin.qq.com/ 。',
       '左侧菜单最下面「设置与开发」→「开发接口管理」→「基本配置」，「公众号开发信息」里的「开发者ID（AppID）」就是，以 wx 开头，直接复制。',
     ],
-    notes: ['接口还要求把 ognb 的出口 IP 加进同一页的「IP白名单」；没加或者 IP 变了，这一项的状态会报「凭证失效」并写明这件事。'],
+    notes: ['接口还要求把后端的出口 IP 加进同一页的「IP白名单」；没加或者 IP 变了，这一项的状态会报「凭证失效」并写明这件事。'],
   },
   {
     id: 'wechat-secret',

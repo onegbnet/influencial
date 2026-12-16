@@ -239,7 +239,7 @@ def _report(conn, state: str, message: str, **extra) -> None:
 def run(conn) -> int | None:
     """跑一轮。按常规间隔再跑就返回 None；要另定重试时间就返回多少秒后再跑。"""
     if not inhouse.configured(JOB):
-        _report(conn, "ok", "还没接上：config.json 的 wordpress.base 空着，填上 ogn-wp 的内网地址才开始取")
+        _report(conn, "ok", "还没接上：config.json 的 wordpress.base 空着，填上 wp 的内网地址才开始取")
         return None
     started = now()
     refresh = started - int(kv_get(conn, "wordpress:last_refresh_at", "0")) >= cfg(JOB, "refresh_seconds")

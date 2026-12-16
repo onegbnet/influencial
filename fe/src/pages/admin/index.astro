@@ -1,6 +1,6 @@
 ---
-// 后台仪表盘：ognb 里各数据源有多少条、各抓取任务最近一轮怎么样（ognb 的 /v1/status，不经缓存），
-// 以及抓取用到的凭据现在怎么样、怎么取、在这里填（lib/credentials.ts；值经 ognb 转给抓取进程存，B站在 /admin/login/bilibili 扫码，
+// 后台仪表盘：后端里各数据源有多少条、各抓取任务最近一轮怎么样（后端的 /v1/status，不经缓存），
+// 以及抓取用到的凭据现在怎么样、怎么取、在这里填（lib/credentials.ts；值经后端转给抓取进程存，B站在 /admin/login/bilibili 扫码，
 // 对话框的 Telegram 机器人在 /admin/login/telegram 绑定）。
 import When from '../../components/When.astro';
 import Admin from '../../layouts/Admin.astro';
@@ -85,7 +85,7 @@ const creds = status ? CREDENTIALS.map((c) => {
 ---
 <Admin title="仪表盘" active="dashboard">
   {!status ? (
-    <p class="admin-alert admin-alert-strong">连不上 ognb（接口容器），或者前端还没配读接口的令牌，或者 ognb 还没配这个站点的库（它回 503）。首页这时用的是边缘缓存里的旧数据。</p>
+    <p class="admin-alert admin-alert-strong">连不上后端（接口容器），或者前端还没配读接口的令牌，或者后端还没配这个站点的库（它回 503）。首页这时用的是边缘缓存里的旧数据。</p>
   ) : (
     <>
       {needsOwner.length > 0 && (

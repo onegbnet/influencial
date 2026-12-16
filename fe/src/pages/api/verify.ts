@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { sameOrigin } from '../../lib/admin';
-import { ognbFetch } from '../../lib/ognb';
+import { backendFetch } from '../../lib/backend';
 
 // 对话窗口里「发邮件」之前的邮箱验证（所有者 2026-12-11 要的）：POST {email, send}。send 不是 true 只问这个地址验证过没有；
 // 是 true 就寄验证信。信和点开链接后看到的话按访客的界面语言在这里定，访客改不了。后端见 be/app/verify.py。
@@ -14,7 +14,7 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   const input = (await request.json().catch(() => null)) as { email?: unknown; send?: unknown } | null;
   if (!input || typeof input.email !== 'string') return json({ error: 'bad_message' }, 400);
   const { t } = locals;
-  const r = await ognbFetch(locals.runtime, '/v1/admin/mail-verify', {
+  const r = await backendFetch(locals.runtime, '/v1/admin/mail-verify', {
     method: 'POST',
     body: {
       email: input.email.slice(0, 500),

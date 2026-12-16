@@ -2,11 +2,11 @@
 // 视频页（所有者定的，照 IvyPress）：/video/{视频号}；/video/{合集}/{视频号} 是合集里的那一个，下面列出整个合集；
 // /video/{合集} 跳到合集里第一个。视频号是 B站（BV 开头）或 YouTube（11 位）的；合集是 B站的合集 ss<号>、系列 sr<号>
 // （只写号的照 IvyPress 当合集号，301 到 ss<号>）。
-// B站和 YouTube 上同一个素材各一份，所有者在后台配对；看哪一份按访客在哪定（lib/ognb.ts 的 pickVideo：大陆看 B站、境外看 YouTube）：
+// B站和 YouTube 上同一个素材各一份，所有者在后台配对；看哪一份按访客在哪定（lib/backend.ts 的 pickVideo：大陆看 B站、境外看 YouTube）：
 // 地址里的不是该看的那一份就 302 过去；大陆访客打开只在 YouTube 上的视频，页面说明看不了、不放播放器。合集页的地址一律用 B站的视频号，
 // 境外访客配了对的放 YouTube 的播放器。播放器是两家的官方嵌入（B站 player.bilibili.com、YouTube youtube-nocookie.com），
 // CSP 的 frame-src 放行这两个（middleware.ts）。格式对也要在数据源里才给：没有、已经删了或不公开的、认不出的格式一律 404；
-// ognb 连不上又没有缓存回 503。
+// 后端连不上又没有缓存回 503。
 import When from '../../components/When.astro';
 import Base from '../../layouts/Base.astro';
 import MetaRow from '../../components/MetaRow.astro';
@@ -14,7 +14,7 @@ import { isMainlandChina } from '../../lib/region';
 import {
   videoWork, bilibiliCollection, pickVideo, pickedId, bilibiliCoverSrc, youtubeThumbSrc, formatDuration,
   type BiliCollectionPage, type BiliVideo,
-} from '../../lib/ognb';
+} from '../../lib/backend';
 import { toLink } from '../../lib/to';
 import '../../styles/media.css';
 const t = Astro.locals.t;
@@ -72,7 +72,7 @@ const platform = picked?.platform ?? 'youtube';
 const title = shown?.title ?? '';
 const description = shown?.description.trim() ?? '';
 // B站播放器要带 aid 和 cid：只有 bvid 时，手机版播放器先调 B站的 view 接口查这两样，那一步常被风控拦掉，
-// 访客就只看到「视频不见了」的出错画面（ognb 的 bilibili_cid.py）。cid 还没取到的只能先只带 bvid。
+// 访客就只看到「视频不见了」的出错画面（后端的 bilibili_cid.py）。cid 还没取到的只能先只带 bvid。
 const biliIds = (v: BiliVideo) => (v.cid ? `aid=${v.aid}&cid=${v.cid}&p=1&` : '') + `bvid=${v.bvid}`;
 const embed = !picked ? null : picked.platform === 'bilibili'
   ? `https://player.bilibili.com/player.html?isOutside=true&${biliIds(picked.video)}&high_quality=1&danmaku=0&autoplay=0`

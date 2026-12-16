@@ -183,7 +183,7 @@ mw(141, "分类:私人资料", "", ns=14)
 conn.execute("INSERT INTO mediawiki_files VALUES ('Tinf.jpg', '/images/9/9a/Tinf.jpg', 735, 1000, 1, 'image/jpeg', '', 0, '{}', 0, %s)", (NOW,))
 conn.commit()
 
-# 假的 ogn-wp、ogn-mw：只认图片地址，记下被问了什么。
+# 假的 wp、mediawiki：只认图片地址，记下被问了什么。
 asked = []
 
 
@@ -209,7 +209,7 @@ config["wordpress"]["base"] = config["mediawiki"]["base"] = f"http://127.0.0.1:{
 write_config()
 
 (env.data / "secrets").mkdir(exist_ok=True)
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
 

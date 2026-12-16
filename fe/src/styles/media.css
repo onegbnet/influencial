@@ -66,7 +66,7 @@
 .album-card:focus-visible .album-title { color: var(--ink); }
 
 /* 大图（照片页的照片、相册页的封面）：跳出正文那一栏、按窗口宽度铺开，尽量宽，但整张放得进一屏，也不放大到超过默认档的
-   实际像素（--r、--w 由 lib/ognb.ts 的 bigImageStyle 给，sizes 写的是同一个宽度）。窗口宽度含滚动条，html 裁掉多出来的那一点免得出横向滚动。
+   实际像素（--r、--w 由 lib/backend.ts 的 bigImageStyle 给，sizes 写的是同一个宽度）。窗口宽度含滚动条，html 裁掉多出来的那一点免得出横向滚动。
    两边留的跟正文栏一样（Base.astro 的 main），手机上图铺满时左右边正好跟正文对齐。图下面那一行（.photo-bar-row，components/MediaBar.astro）
    照同样的规矩跳出来、跟图一样宽，左右边和图对齐。 */
 html { overflow-x: clip; }

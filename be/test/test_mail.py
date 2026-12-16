@@ -53,7 +53,7 @@ class FakeTelegram(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True, "result": {"message_id": state["next_id"]}})
         body = json.loads(raw or b"{}")
         if method == "getMe":
-            return self._json(200, {"ok": True, "result": {"id": BOT, "is_bot": True, "username": "ogn_test_bot"}})
+            return self._json(200, {"ok": True, "result": {"id": BOT, "is_bot": True, "username": "test_bot"}})
         if method == "getUpdates":
             got = [u for u in state["updates"] if u["update_id"] >= body.get("offset", 0)]
             state["updates"] = got
@@ -99,10 +99,10 @@ write_config()
 
 conn = store.connect(init=True)
 (env.data / "secrets").mkdir(exist_ok=True)
-SECRETS = env.data / "secrets" / "ognb.env"
+SECRETS = env.data / "secrets" / "influencial.env"
 SECRETS.write_text("")
 creds.set_value("telegram-token", TOKEN)
-store.kv_set(conn, "telegram:bot", json.dumps({"id": BOT, "username": "ogn_test_bot"}))
+store.kv_set(conn, "telegram:bot", json.dumps({"id": BOT, "username": "test_bot"}))
 store.kv_set(conn, "telegram:owner", json.dumps({"chat_id": OWNER, "name": "Gao", "bot_id": BOT, "at": common.now()}))
 conn.commit()
 
@@ -296,7 +296,7 @@ def post(raw: bytes, token="mailtok", sender="zhang@example.com"):
 
 
 ok(post(letter())[0] == 503, "no mail token configured -> 503 (sender retries later)")
-SECRETS.write_text(env.source_readonly() + "OGNB_MAIL_TOKEN=mailtok\n")
+SECRETS.write_text(env.source_readonly() + "INFLUENCIAL_MAIL_TOKEN=mailtok\n")
 ok(post(letter(), token="wrong")[0] == 401, "wrong token -> 401")
 sent.clear()
 s, b = post(letter())

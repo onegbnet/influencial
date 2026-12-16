@@ -3,7 +3,7 @@ import type { APIContext, MiddlewareNext } from 'astro';
 import { defineMiddleware } from 'astro/middleware';
 import { ADMIN_UNLOCK, LOCK_SCRIPT_HASH, adminLock, renderLock, sameOrigin } from './lib/admin';
 import { JSDELIVR_ORIGINS } from './lib/cdn';
-import { ognbFetch } from './lib/ognb';
+import { backendFetch } from './lib/backend';
 import { isPreviewHost } from './lib/seo';
 import { HUB_PATHS, isHubHost, movedRedirect } from './lib/hub';
 import { shouldRecord, visitPayload } from './lib/visit';
@@ -112,7 +112,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (isHubHost(context.url.hostname)) return withCommonHeaders(await serveHub(context, next), context.url);
   if (isAdmin(pathname)) return withCommonHeaders(await serveAdmin(context, next), context.url);
   // 访问统计（lib/visit.ts）：先定好这次访问的编号交给页面（页面上的统计脚本带着它回报），页面成功送出去以后再记下这一条；
-  // 放进 waitUntil，不拖慢页面，ognb 够不着就丢掉这一条。
+  // 放进 waitUntil，不拖慢页面，后端够不着就丢掉这一条。
   const record = shouldRecord(context.request, context.url);
   if (record) context.locals.visitId = crypto.randomUUID();
   const response = await next();
@@ -120,7 +120,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const isPage = response.status === 200 && (response.headers.get('Content-Type') ?? '').includes('text/html');
   if (record && !context.locals.visitSent && (isPage || context.locals.countRedirect)) {
     const runtime = context.locals.runtime;
-    const p = ognbFetch(runtime, '/v1/admin/visits', {
+    const p = backendFetch(runtime, '/v1/admin/visits', {
       method: 'POST',
       body: visitPayload(context.locals.visitId!, context.request, context.url, runtime?.cf as never),
     });

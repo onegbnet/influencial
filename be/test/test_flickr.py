@@ -147,7 +147,7 @@ flickr.PER_PAGE = 3
 conn = store.connect(init=True)
 def status(): return store.job_statuses(conn)["flickr"]
 os.makedirs(env.data / "secrets", exist_ok=True)
-SECRETS = env.data / "secrets" / "ognb.env"
+SECRETS = env.data / "secrets" / "influencial.env"
 
 # 没有 key：缺凭证，不调接口
 r = flickr.run(conn)
@@ -355,7 +355,7 @@ ok(not called("flickr.photos.getExif") and geo == ["50001"],
 # API
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
-SECRETS.write_text("FLICKR_API_KEY=k1\nOGNB_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
+SECRETS.write_text("FLICKR_API_KEY=k1\nINFLUENCIAL_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
 
 
 def get(path, token="tok"):

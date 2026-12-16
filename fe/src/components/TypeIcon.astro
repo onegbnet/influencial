@@ -4,7 +4,7 @@
 // 相册、B站合集（叠着的几张图）、相册合集（单层相片夹）、上级合集（多层相片夹）、Instagram 的单图（同照片）和组图（两张叠着的方块，Instagram 自己轮播图标的样子，跟单图一眼分得开）。单色线条图标（lib/icons.ts）。
 import Icon from './Icon.astro';
 import type { IconName } from '../lib/icons';
-import { type ZhihuType, type DoubanReviewKind, type MediaKind } from '../lib/ognb';
+import { type ZhihuType, type DoubanReviewKind, type MediaKind } from '../lib/backend';
 
 interface Props {
   kind: ZhihuType | DoubanReviewKind | MediaKind;

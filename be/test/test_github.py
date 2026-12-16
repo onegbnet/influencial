@@ -134,7 +134,7 @@ ok(r is None and status()["state"] == "ok" and status()["repos"] == 5 and set(ro
    f"all public repos saved, private one skipped: {status()}")
 lists = [a for a in asked if a[0] == "/orgs/exampleorg/repos"]
 ok([a[1]["page"] for a in lists] == [["1"], ["2"], ["3"], ["4"]] and all(a[1]["type"] == ["public"] for a in lists)
-   and asked[0][2].startswith("ognb/") and asked[0][3] == "application/vnd.github+json", f"paged until a short page, public only: {asked}")
+   and asked[0][2].startswith("influencial/") and asked[0][3] == "application/vnd.github+json", f"paged until a short page, public only: {asked}")
 t = rows["myproject"]
 ok(t["description"] == "Tiny Cloudflare Workers for daily use." and t["language"] == "JavaScript" and t["homepage"] == "https://example.org"
    and t["pushed_at"] == 1782133067 and rows["logflare"]["language"] == "" and rows["logflare"]["stars"] == 2 and rows["ccs"]["topics"] == ["components"],
@@ -207,7 +207,7 @@ write_config()
 
 # 接口：首页只列这个站点后台勾选了的（还没勾过就一个都没有），最近推送的在前；删了的不列
 (env.data / "secrets").mkdir(exist_ok=True)
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
 

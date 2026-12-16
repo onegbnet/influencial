@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { flickrAlbums } from '../../lib/ognb';
+import { flickrAlbums } from '../../lib/backend';
 
 // 相册页大图下面的「随机相册」（components/MediaBar.astro）：随机去另一本相册，not 是现在这一本、不会抽回它。
 // 只在有封面（主照片公开）的相册里挑，免得跳到一本空的；相册列表取不到就去影像栏目页。

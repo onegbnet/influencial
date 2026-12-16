@@ -152,7 +152,7 @@ r = wordpress.run(conn)
 ok(r is None and status()["state"] == "ok" and "还没接上" in status()["message"] and not calls, f"not configured: {status()['message']}")
 
 # 2 第一轮：各站点的文章、页面、分类、标签、媒体都存下，标了已删除的站点跳过；翻页、按号分批取
-config["wordpress"]["base"] = "http://ogn-wp"
+config["wordpress"]["base"] = "http://wp"
 write_config()
 wordpress.PER_PAGE = 2
 r = wordpress.run(conn)
@@ -242,9 +242,9 @@ ok(r == wordpress.RETRY and status()["state"] == "error" and "认不出来" in s
 
 # 状态接口里的条数（接口进程只读数据源库）
 import api, urllib.request
-SECRETS = env.data / "secrets" / "ognb.env"
+SECRETS = env.data / "secrets" / "influencial.env"
 SECRETS.parent.mkdir(exist_ok=True)
-SECRETS.write_text("OGNB_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
+SECRETS.write_text("INFLUENCIAL_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
 srv = api.start(port=0)
 with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/v1/status", headers={"Authorization": "Bearer tok"}), timeout=10) as resp:
     st = json.loads(resp.read())

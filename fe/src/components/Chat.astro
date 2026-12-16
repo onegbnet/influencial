@@ -1,12 +1,12 @@
 ---
 // 网站上的对话框（所有者 2026-11-27 要的）：从右侧浮动菜单的「对话」打开一个对话窗口（不能用时那一项是邮件链接）；访客在这里打字，
-// 不用 Telegram 帐号，消息经 ognb 的 Telegram 机器人转到所有者那里，所有者在 Telegram 里回复，回复出现在这个窗口里。不分地区。
+// 不用 Telegram 帐号，消息经后端的 Telegram 机器人转到所有者那里，所有者在 Telegram 里回复，回复出现在这个窗口里。不分地区。
 // 开始对话时先是一张表：名字、Email（都不强制，Email 下面注明只用来回复）和第一条消息，一起发（所有者 2026-11-28 要的）；开始过的直接接着聊。
 // 能对话时也可以「发邮件」（所有者 2026-12-11 要的）：顶栏的信封换成 Email 必填的表；没验证过的邮箱要先点验证链接。访客看到的是发了一封邮件；到所有者那里还是对话里的一条消息，回复同时发到邮箱。
 // 交互在 public/chat.js（经 /api/chat，见 lib/chat.ts）；没有 JavaScript 时整块不出现（hidden，脚本跑起来才去掉）。
 // 打开它的按钮在 layouts/Base.astro 的菜单里；配色只用 tokens.css 的黑白灰。
 // 窗口在桌面上出现在右下角，手机上铺满整屏。
-// 只在 ognb 说能用的时候放进页面（layouts/Base.astro 用 lib/ognb.ts 的 chatReady 判断）。
+// 只在后端说能用的时候放进页面（layouts/Base.astro 用 lib/backend.ts 的 chatReady 判断）。
 import { isChinese } from '../i18n/index';
 import { brandUrl } from '../lib/brand';
 import Icon from './Icon.astro';

@@ -58,7 +58,7 @@ youtube._call = fake_call
 conn = store.connect(init=True)
 def status(): return store.job_statuses(conn)["youtube"]
 os.makedirs(env.data / "secrets", exist_ok=True)
-SECRETS = env.data / "secrets" / "ognb.env"
+SECRETS = env.data / "secrets" / "influencial.env"
 SECRETS.write_text("")
 
 ok(youtube.duration_seconds("PT1H1M29S") == 3689 and youtube.duration_seconds("PT45S") == 45 and youtube.duration_seconds("P1DT1S") == 86401
@@ -113,7 +113,7 @@ store.kv_set(conn, "bilibili:collections_last_full_list_at", t)
 # API
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
-SECRETS.write_text("YOUTUBE_API_KEY=k1\nOGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
+SECRETS.write_text("YOUTUBE_API_KEY=k1\nINFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
 
 
 def req(path, token="tok", body=None):

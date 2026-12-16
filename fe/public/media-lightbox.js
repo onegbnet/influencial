@@ -186,7 +186,7 @@ if (PSWP && metaTemplate && (gallery || streamLink)) {
     lightbox.loadAndOpen(Number(cover.dataset.albumIndex));
   });
   // 照片页：照片流指到大图上（手机上是手指按下）、或用键盘移到它上面时就去取，连同 PhotoSwipe 的主体，点下去的时候多半已经到了。
-  // 取不到（ognb 够不着又没有缓存）就照链接本来的样子去看裸图。开场动画从页面上这张大图放出来，占位图也垫它。
+  // 取不到（后端够不着又没有缓存）就照链接本来的样子去看裸图。开场动画从页面上这张大图放出来，占位图也垫它。
   let loading = null;
   const loadStream = () => {
     loading ??= fetch(streamLink.dataset.stream)

@@ -121,7 +121,7 @@ r = mediawiki.run(conn)
 ok(r is None and status()["state"] == "ok" and "还没接上" in status()["message"] and not calls, f"not configured: {status()['message']}")
 
 # 2 第一轮：三个名字空间的页面都解析存下（别的名字空间不取），文件列出来，站点信息进 kv
-config["mediawiki"]["base"] = "http://ogn-mw"
+config["mediawiki"]["base"] = "http://mediawiki"
 write_config()
 r = mediawiki.run(conn)
 st = status()
@@ -210,9 +210,9 @@ ok(sorted(parsed()) == live() and "全量重取" in status()["message"], "full r
 
 # 状态接口里的条数（接口进程只读数据源库）
 import api, urllib.request
-SECRETS = env.data / "secrets" / "ognb.env"
+SECRETS = env.data / "secrets" / "influencial.env"
 SECRETS.parent.mkdir(exist_ok=True)
-SECRETS.write_text("OGNB_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
+SECRETS.write_text("INFLUENCIAL_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
 srv = api.start(port=0)
 with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/v1/status", headers={"Authorization": "Bearer tok"}), timeout=10) as resp:
     st = json.loads(resp.read())

@@ -64,7 +64,7 @@ conn.commit()
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
 os.makedirs(env.data / "secrets")
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
 
 
 sconn = store.connect_site("prod")

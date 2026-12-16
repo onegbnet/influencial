@@ -68,8 +68,8 @@ ok([toLink('zhihu', 'article', '123'), toLink('zhihu', 'zvideo', '123'), toLink(
   .every((p) => zhihuAnswerOf(p) === null), 'only zhihu answers have an answer id');
 ok(resolveTo('/to/zhihu/excerpt/123') === null, 'no separate excerpt route');
 
-// 作品专站：/to/work/{条目号}，地址在 ognb 里，跳转页自己去问；这里只认路径
+// 作品专站：/to/work/{条目号}，地址在后端里，跳转页自己去问；这里只认路径
 ok(workSiteId('/to/work/10000002') === '10000002' && workSiteId('/to/work/10000002/') === '10000002', 'work site path -> subject id');
 ok(workSiteId('/to/work/abc') === null && workSiteId('/to/work/') === null && workSiteId('/to/work/1/2') === null && workSiteId('/to/zhihu/answer/1') === null, 'other paths -> null');
-ok(resolveTo('/to/work/10000002') === null, 'the static table never resolves it (no open redirect): the page asks ognb');
+ok(resolveTo('/to/work/10000002') === null, 'the static table never resolves it (no open redirect): the page asks 后端');
 process.exit(fails ? 1 : 0);

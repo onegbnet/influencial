@@ -1,5 +1,5 @@
 // 旧链接里的 Flickr 号 → Piwigo 的编号（导入时生成，be/scripts/piwigo_import.py 的 map）。查得到的跳过去，查不到的（视频、
-// 导出之后新传的）照旧从 Flickr 显示。不公开的照片也在表里，跳过去后 ognb 不给，回 404。合集号见 piwigoCollectionId。
+// 导出之后新传的）照旧从 Flickr 显示。不公开的照片也在表里，跳过去后后端不给，回 404。合集号见 piwigoCollectionId。
 import map from '#instance/flickr-piwigo.json';
 
 export function piwigoId(kind: 'photos' | 'albums', id: string): string | null {

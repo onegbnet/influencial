@@ -1,6 +1,6 @@
-"""ONE 联邦格式（spec/README.md）：条目、输出的写法，各站渲染、中枢、发射共用这一份。
+"""influencial 联邦格式（spec/README.md）：条目、输出的写法，各站渲染、中枢、发射共用这一份。
 
-条目和输出都是 JSON-LD：字段名是下面 CONTEXT 里定义的词（`platform` 就是 `https://one.gb.net/ns#platform`），
+条目和输出都是 JSON-LD：字段名是下面 CONTEXT 里定义的词（`platform` 就是 `https://w3id.org/influencial/ns#platform`），
 现成词表（ActivityStreams、schema.org、ForgeFed）有的就用现成的，没有的才放进我们的命名空间。
 CONTEXT 跟着每份响应、每条消息内联给出，不引用外部 context 网址（spec 第 2 节）。
 """
@@ -10,31 +10,31 @@ from urllib.parse import quote, unquote
 
 from common import cfg
 
-NS = "https://one.gb.net/ns#"
+NS = "https://w3id.org/influencial/ns#"
 
 CONTEXT = [
     "https://www.w3.org/ns/activitystreams",
     {
-        "one": NS,
+        "influencial": NS,
         "schema": "http://schema.org#",
         "forge": "https://forgefed.org/ns#",
         "xsd": "http://www.w3.org/2001/XMLSchema#",
-        "Output": "one:Output",
-        "key": "one:key",
-        "site": {"@id": "one:site", "@type": "@id"},
-        "alias": "one:alias",
-        "section": "one:section",
-        "view": "one:view",
-        "selection": {"@id": "one:selection", "@type": "@json"},
-        "platform": "one:platform",
-        "heat": "one:heat",
-        "category": "one:category",
-        "region": {"@id": "one:region", "@type": "@json"},
-        "variant": "one:variant",
-        "preferRegion": "one:preferRegion",
-        "recent": {"@id": "one:recent", "@container": "@list"},
-        "branch": "one:branch",
-        "featured": "one:featured",
+        "Output": "influencial:Output",
+        "key": "influencial:key",
+        "site": {"@id": "influencial:site", "@type": "@id"},
+        "alias": "influencial:alias",
+        "section": "influencial:section",
+        "view": "influencial:view",
+        "selection": {"@id": "influencial:selection", "@type": "@json"},
+        "platform": "influencial:platform",
+        "heat": "influencial:heat",
+        "category": "influencial:category",
+        "region": {"@id": "influencial:region", "@type": "@json"},
+        "variant": "influencial:variant",
+        "preferRegion": "influencial:preferRegion",
+        "recent": {"@id": "influencial:recent", "@container": "@list"},
+        "branch": "influencial:branch",
+        "featured": "influencial:featured",
         "isPartOf": {"@id": "schema:isPartOf", "@type": "@id"},
         "itemReviewed": "schema:itemReviewed",
         "alternativeHeadline": "schema:alternativeHeadline",
@@ -52,7 +52,7 @@ TO_PATH = "/to"
 
 def item_id(platform: str, raw) -> str:
     """条目的标识：中枢上能取回这条条目的地址，永远不变。"""
-    return f"{cfg('one', 'hub')}/items/{platform}/{quote(str(raw), safe='')}"
+    return f"{cfg('federation', 'hub')}/items/{platform}/{quote(str(raw), safe='')}"
 
 
 def raw_of(item: dict) -> str:

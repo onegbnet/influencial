@@ -1,7 +1,7 @@
-// 照片页的「照片参数」（所有者要的）：把 ognb 存的 Flickr 拍摄参数和地点换成人看的中文，有多少给多少，一样都没有就是空列表
+// 照片页的「照片参数」（所有者要的）：把后端存的 Flickr 拍摄参数和地点换成人看的中文，有多少给多少，一样都没有就是空列表
 // （页面上整块不显示）。挑的是相机普遍会记的那些：相机、镜头、焦距、光圈、快门、ISO、曝光补偿、拍摄模式、测光、白平衡、闪光灯，
 // 再加地点。Flickr 给的是 ExifTool 的英文写法（如 Aperture-priority AE），认得的换成中文，认不出的原样给，不丢。
-import type { FlickrExif, FlickrLocation } from './ognb';
+import type { FlickrExif, FlickrLocation } from './backend';
 import zh from '../i18n/lang/zh-cn.mjs';
 import type { Translate } from '../i18n/index';
 

@@ -42,7 +42,7 @@ srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
 os.makedirs(env.data / "secrets", exist_ok=True)
 HANDLE = env.extra_schema("PROD_") + env.source_readonly()
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\n" + HANDLE)
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\n" + HANDLE)
 sconn = store.connect_site("prod")
 
 
@@ -197,8 +197,8 @@ ok(call("GET", "/v1/admin/stats?metric=pages&startTimestamp=x&endTimestamp=y")[0
 ok(call("GET", "/v1/admin/nope")[0] == 404, "unknown admin path -> 404")
 
 # 预览站有自己的库：预览站的令牌读写预览库，正式站的库里看不到；没配预览库就拒绝，不退回去用别的库
-SECRETS = env.data / "secrets" / "ognb.env"
-SECRETS.write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\nOGNB_PREVIEW_API_TOKEN=ptok\nOGNB_PREVIEW_ADMIN_TOKEN=padm\n" + HANDLE)
+SECRETS = env.data / "secrets" / "influencial.env"
+SECRETS.write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\nINFLUENCIAL_PREVIEW_API_TOKEN=ptok\nINFLUENCIAL_PREVIEW_ADMIN_TOKEN=padm\n" + HANDLE)
 prod_n = lambda: sconn.execute("SELECT COUNT(*) AS n FROM visits").fetchone()["n"]
 n0 = prod_n()
 ok(call("POST", "/v1/admin/visits", {"id": str(uuid.uuid4()), "host": "dev.example.pages.dev", "path": "/"}, token="padm")[0] == 503

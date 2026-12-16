@@ -17,7 +17,7 @@ instagram.PER_PAGE = 2
 
 conn = store.connect(init=True)
 os.makedirs(env.data / "secrets", exist_ok=True)
-SECRETS = env.data / "secrets" / "ognb.env"
+SECRETS = env.data / "secrets" / "influencial.env"
 SECRETS.write_text("")
 
 
@@ -200,7 +200,7 @@ creds.set_value("instagram-token", "IGtok1")
 # API
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
-SECRETS.write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
+SECRETS.write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
 
 
 def req(path, token="tok", raw=False):

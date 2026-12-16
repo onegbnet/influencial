@@ -1,5 +1,5 @@
-"""测首页的现场选取（home.py、selection.py、items.py、one.py）：各平台条目的写法、黑白名单、地区过滤、各种选取模板（含知乎的先定池再加权，
-跟前端原来 fe/src/lib/ognb.ts 的 weightedPick 同一套规则），不联网（数据库用 PG 测试库）。
+"""测首页的现场选取（home.py、selection.py、items.py、vocab.py）：各平台条目的写法、黑白名单、地区过滤、各种选取模板（含知乎的先定池再加权，
+跟前端原来 fe/src/lib/backend.ts 的 weightedPick 同一套规则），不联网（数据库用 PG 测试库）。
 用法：python3 be/test/test_home.py"""
 
 import json, os, random, sys
@@ -15,8 +15,8 @@ common.CONFIG_FILE = env.data / "config.json"
 config = json.load(open(APP / "config.example.json"))
 json.dump(config, open(common.CONFIG_FILE, "w"))
 (env.data / "secrets").mkdir()
-(env.data / "secrets" / "ognb.env").write_text(env.extra_schema("PREVIEW_"))
-import home, items, one, selection, store
+(env.data / "secrets" / "influencial.env").write_text(env.extra_schema("PREVIEW_"))
+import home, items, vocab, selection, store
 items.CACHE_SECONDS = 0
 
 conn = store.connect(init=True)
@@ -107,9 +107,9 @@ ok(r["url"] == "/to/github/repo/myapp" and r["summary"] == "首页源码" and r[
    f"repo item fields: {r['url']} {r.get('summary')} {r['updated']}")
 ok(r["recent"] == [{"type": "Commit", "hash": "a1", "summary": "首页", "committed": iso(T0), "branch": "dev"}], f"recent commits: {r['recent']}")
 ok("summary" not in gh["ccs"] and gh["logflare"]["updated"] is None, "no description -> no summary; no push time -> updated null")
-ok(one.to_link("wechat", "article", "a=b~c") == "/to/wechat/article/a%3Db~c" and one.to_link("x", "中文") == "/to/x/%E4%B8%AD%E6%96%87",
+ok(vocab.to_link("wechat", "article", "a=b~c") == "/to/wechat/article/a%3Db~c" and vocab.to_link("x", "中文") == "/to/x/%E4%B8%AD%E6%96%87",
    "to_link encodes like encodeURIComponent")
-ok(one.raw_of({"id": one.item_id("wordpress.post", "diary/12")}) == "diary/12", "raw id round-trips through the item id")
+ok(vocab.raw_of({"id": vocab.item_id("wordpress.post", "diary/12")}) == "diary/12", "raw id round-trips through the item id")
 
 wb = items.load(conn, sconn, "weibo.quote")
 ok([(w["platform"], w["url"], w["content"]) for w in wb] == [("weibo.quote", "/to/weibo/w1", "<a href=x>链接</a>一句话")], f"weibo quotes only: {wb}")
@@ -141,7 +141,7 @@ ok(items.wechat_to_id("https://mp.weixin.qq.com/s?__biz=MzA=&mid=1&idx=2&sn=" + 
 # ---- 首页：各栏按配置选，兴趣栏只给勾选了的、有推送时间的 ----
 out = home.home(conn, sconn, region="US")
 keys = [o["key"] for o in out["outputs"]]
-ok(out["@context"] == one.CONTEXT and keys == ["thoughts"] + ["updates"] * 5 + ["media"] * 5 + ["works", "interests"], f"outputs in order: {keys}")
+ok(out["@context"] == vocab.CONTEXT and keys == ["thoughts"] + ["updates"] * 5 + ["media"] * 5 + ["works", "interests"], f"outputs in order: {keys}")
 by = lambda k: [o for o in out["outputs"] if o["key"] == k]  # noqa: E731
 th = by("thoughts")[0]["orderedItems"]
 ok(len(th) == 1 and th[0]["platform"] in ("weibo.quote", "zhihu.excerpt"), "thoughts: one from the two sources")

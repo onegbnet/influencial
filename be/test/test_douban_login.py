@@ -15,7 +15,7 @@ import creds, store, douban_login
 
 conn = store.connect(init=True)
 os.makedirs(env.data / "secrets", exist_ok=True)
-(env.data / "secrets" / "ognb.env").write_text("")
+(env.data / "secrets" / "influencial.env").write_text("")
 def status(): return store.job_statuses(conn)[douban_login.JOB]
 
 LOGGED_IN = b'<div class="top-nav-info"><li class="nav-user-account">...</li></div>'

@@ -1,11 +1,11 @@
 // 网站上的对话框（所有者 2026-11-27 要的）在本站服务端的一半：页面上的脚本（public/chat.js）只跟 /api/chat 说话，
-// 这里带上对话暗号、访客 IP 和地区转给 ognb（POST/GET /v1/admin/chat，管理令牌），ognb 存进这个站点的库、经 Telegram 机器人
+// 这里带上对话暗号、访客 IP 和地区转给后端（POST/GET /v1/admin/chat，管理令牌），后端存进这个站点的库、经 Telegram 机器人
 // 转给所有者（be/app/chat.py）。访客不用 Telegram 帐号，不分地区（所有者定的）；开始对话时可以留名字和 Email（所有者 2026-11-28 要的，都不强制）。
 //
 // 对话暗号放在 cookie 里，访客换一页、隔天再来都接得上（所有者 2026-11-27 定的）：只在 /api/chat 下发、HttpOnly，
-// 页面上的脚本读不到也不用读，它本身不碰浏览器存储。暗号是 ognb 开新对话时给的，ognb 那边只存它的 sha256。
+// 页面上的脚本读不到也不用读，它本身不碰浏览器存储。暗号是后端开新对话时给的，后端那边只存它的 sha256。
 
-export const CHAT_COOKIE = 'ogn_chat';
+export const CHAT_COOKIE = 'influencial_chat';
 const COOKIE_PATH = '/api/chat';
 const COOKIE_DAYS = 180;
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,100}$/;

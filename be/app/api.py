@@ -1,8 +1,8 @@
-"""对外的 HTTP API，给 Cloudflare 上的前端 ognf 调用。接口约定见 be/README.md「API」一节。
+"""对外的 HTTP API，给 Cloudflare 上的前端前端调用。接口约定见 be/README.md「API」一节。
 
 读接口（GET）的鉴权是 `Authorization: Bearer <读令牌>`；/v1/admin/ 下的接口（后台的设置、访问统计，
 统计里有访客的原始 IP）不论读写都只认管理令牌，读令牌碰不到。每个站点一对令牌（TOKENS）：正式站的
-OGNB_API_TOKEN / OGNB_ADMIN_TOKEN，预览站的 OGNB_PREVIEW_API_TOKEN / OGNB_PREVIEW_ADMIN_TOKEN。内容和抓取任务的状态
+INFLUENCIAL_API_TOKEN / INFLUENCIAL_ADMIN_TOKEN，预览站的 INFLUENCIAL_PREVIEW_API_TOKEN / INFLUENCIAL_PREVIEW_ADMIN_TOKEN。内容和抓取任务的状态
 一律读数据源库；访问统计、后台设置读写令牌所属站点自己的库（store.py），那个站点的库还没配就回 503，不退回去用别的库。
 令牌都由 运维 放进凭证文件，每次请求都现读，换令牌不用重启。
 没配令牌时除健康检查外一律拒绝，不会因为漏配就变成公开接口或谁都能写。
@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 import chat
 import home
 import items
-import one
+import vocab
 import selection
 import verify
 import piwigo
@@ -62,11 +62,11 @@ HOT_COLS = {
 }
 # 站点 → (读令牌, 管理令牌) 在凭证文件里的名字。
 TOKENS = {
-    "prod": ("OGNB_API_TOKEN", "OGNB_ADMIN_TOKEN"),
-    "preview": ("OGNB_PREVIEW_API_TOKEN", "OGNB_PREVIEW_ADMIN_TOKEN"),
+    "prod": ("INFLUENCIAL_API_TOKEN", "INFLUENCIAL_ADMIN_TOKEN"),
+    "preview": ("INFLUENCIAL_PREVIEW_API_TOKEN", "INFLUENCIAL_PREVIEW_ADMIN_TOKEN"),
 }
 # 收 hi@ 邮件的 Worker（仓库的 mail/）用的令牌在凭证文件里的名字：只能交信，跟站点的令牌分开。
-MAIL_TOKEN = "OGNB_MAIL_TOKEN"
+MAIL_TOKEN = "INFLUENCIAL_MAIL_TOKEN"
 LIST_COLS = ("id, url, content_type, title, summary, created_at, like_count, comment_count, favorite_count, "
              "last_seen_at, body IS NOT NULL AS has_body")
 
@@ -1588,10 +1588,10 @@ def route(conn, parts: list[str], q: dict, site: str) -> dict:
             return status(conn, sconn)
     if parts == ["v1", "chat", "ready"]:
         return {"ready": chat.ready(conn)}
-    # 中枢在 https://one.gb.net/ns 发布的词表（前端 pages/ns.ts 取这一份）：只有我们自己定义的那些词，
-    # 用的人写成 ["https://www.w3.org/ns/activitystreams", "https://one.gb.net/ns"]。
+    # 中枢在 https://w3id.org/influencial/ns 发布的词表（前端 pages/ns.ts 取这一份）：只有我们自己定义的那些词，
+    # 用的人写成 ["https://www.w3.org/ns/activitystreams", "https://w3id.org/influencial/ns"]。
     if parts == ["v1", "one", "context"]:
-        return {"@context": one.CONTEXT[1]}
+        return {"@context": vocab.CONTEXT[1]}
     try:
         if parts == ["v1", "wordpress", "sites"]:
             return inhouse_api.wp_sites(conn)
@@ -1612,7 +1612,7 @@ def route(conn, parts: list[str], q: dict, site: str) -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ognb"
+    server_version = "influencial"
     sys_version = ""
     timeout = 30
 

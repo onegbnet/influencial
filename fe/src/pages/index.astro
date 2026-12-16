@@ -8,11 +8,11 @@ import Intro from '../components/Intro.astro';
 import MetaRow from '../components/MetaRow.astro';
 import { impressionVisit, impressionPayload, visitPayload, type ImpressionItem } from '../lib/visit';
 import { toLink, DOUBAN_PERSONAGE, GITHUB_ORG } from '../lib/to';
-import { cleanWeibo, cleanSummary, photoSource, ognbFetch, MEDIA_KIND_LABEL, type PoolKind, type DoubanReviewKind, type MediaKind } from '../lib/ognb';
-import { homeOutputs, sectionItems, sectionOutputs, rawOf, imageOf, pickVariant, type OneItem, type OneImage, type OneLink } from '../lib/one';
+import { cleanWeibo, cleanSummary, photoSource, backendFetch, MEDIA_KIND_LABEL, type PoolKind, type DoubanReviewKind, type MediaKind } from '../lib/backend';
+import { homeOutputs, sectionItems, sectionOutputs, rawOf, imageOf, pickVariant, type OneItem, type OneImage, type OneLink } from '../lib/output';
 import type { Source } from '../lib/sources';
 
-// 首页各栏挑哪些，由 ognb 的 /v1/home 每次请求现场选（be/app/home.py，挑法是 config.json 的 home.sections，都是所有者定的；
+// 首页各栏挑哪些，由后端的 /v1/home 每次请求现场选（be/app/home.py，挑法是 config.json 的 home.sections，都是所有者定的；
 // 所有者 2026-12-15 定的：选取在后端、随机要真随机、不预取）。这里只照选出来的结果画卡片。
 // 取不到整个首页显示出错页（所有者定的），不拿旧结果顶替。大陆访客看不到的（Instagram、Commons、只在 YouTube 上的视频）后端按地区去掉了。
 const country = Astro.locals.runtime?.cf?.country as string | undefined;
@@ -97,7 +97,7 @@ const updates = sectionOutputs(home, 'updates').flatMap((o) => o.orderedItems.ma
 
 // 影像：每个数据源一格，一行 5 格（所有者定的）：Instagram（排最前，经跳转页去 Instagram）、Wikimedia Commons（经跳转页去用到它的 Wikipedia 页面）、
 // 视频（B站和 YouTube 配成对的算一个源，大陆看 B站、境外看 YouTube，点进本站的视频页）、知乎视频（经跳转页去知乎）、其余几格是照片和视频（点进本站的照片页）。
-// B站、YouTube、知乎视频现在暂不显示（ognb 的 videos.on_site 关着，后端给不出来）。顶行照卡片规范：左边拍摄或发布日期、右边来源；
+// B站、YouTube、知乎视频现在暂不显示（后端的 videos.on_site 关着，后端给不出来）。顶行照卡片规范：左边拍摄或发布日期、右边来源；
 // 图统一高度、宽度随原比例、不裁（跟书封面同一规矩）；视频叠播放键。
 interface MediaCard {
   href: string;
@@ -172,7 +172,7 @@ if (impression && shownItems.length > 0) {
   const record = impression.via === 'load'
     ? visitPayload(impression.visit, Astro.request, Astro.url, Astro.locals.runtime?.cf as never) : undefined;
   if (record) Astro.locals.visitSent = true;
-  const recorded = ognbFetch(Astro.locals.runtime, '/v1/admin/impressions', {
+  const recorded = backendFetch(Astro.locals.runtime, '/v1/admin/impressions', {
     method: 'POST',
     body: impressionPayload(impression.visit, impression.via, Astro.url.hostname, shownItems,
       { scope: impression.via === 'refresh' ? onlySection ?? 'all' : undefined, record }),
@@ -314,7 +314,7 @@ const nextLabel = t(rtl ? 'common.scrollLeft' : 'common.scrollRight');
         </div>
       ) : (
       <!-- 出版的书：顶行照卡片规范，左边出版年份、右边豆瓣；封面是真实封面（所有者要的彩色封面），
-           统一高度、宽度随封面原比例（所有者定的），ognb 还没下载到封面的先空着一块。 -->
+           统一高度、宽度随封面原比例（所有者定的），后端还没下载到封面的先空着一块。 -->
       <div class="scroll-row">
         <div class="scroll-row-track">
           {works.map((work) => {
@@ -487,7 +487,7 @@ const nextLabel = t(rtl ? 'common.scrollLeft' : 'common.scrollRight');
 
   /* 书籍卡片：封面统一高度（所有者定的），宽度随封面原比例，不裁——豆瓣上的封面比例不一，有方形的套装照。
      卡片宽度跟着封面走（min-content 就是封面宽），书名在封面宽度里换行。
-     封面的 width/height 属性是 ognb 给的真实尺寸，图还没加载时卡片宽度就是对的，滑动时不会一张张变宽。 */
+     封面的 width/height 属性是后端给的真实尺寸，图还没加载时卡片宽度就是对的，滑动时不会一张张变宽。 */
   .book-card {
     display: block;
     width: min-content;

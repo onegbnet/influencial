@@ -17,7 +17,7 @@ wechat.PER_PAGE = 2
 
 conn = store.connect(init=True)
 os.makedirs(env.data / "secrets", exist_ok=True)
-(env.data / "secrets" / "ognb.env").write_text("")
+(env.data / "secrets" / "influencial.env").write_text("")
 def status(): return store.job_statuses(conn)["wechat"]
 
 PUBS = [
@@ -159,7 +159,7 @@ urllib.request.urlopen = real_urlopen
 wechat.run(conn)
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
 import urllib.error
 def req(path, token="tok", body=None):
     h = {"Authorization": f"Bearer {token}"}

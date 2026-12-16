@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
 import { mediaSource } from '../../../lib/media';
-import { flickrStream, flickrBigImage, flickrImageSrc, flickrText, takenDate } from '../../../lib/ognb';
+import { flickrStream, flickrBigImage, flickrImageSrc, flickrText, takenDate } from '../../../lib/backend';
 
-// 照片页点大图打开的浮层（public/media-lightbox.js）要的：照片流里这一张和它前后各 50 张（lib/ognb.ts 的 flickrStream），
+// 照片页点大图打开的浮层（public/media-lightbox.js）要的：照片流里这一张和它前后各 50 张（lib/backend.ts 的 flickrStream），
 // 每张只给浮层用得上的几样——大图的地址、srcset 和尺寸（跟照片页的大图同一套，没有大图就用 75 的方块）、去哪个照片页、拍摄日期、标题、
 // 是不是视频、在整个照片流里排第几，外加照片流一共几张。浮层要打开时才来取，不拖慢照片页本身；/api/ 下 robots.txt 挡着，也不进访问统计。
 export const GET: APIRoute = async ({ params, locals, url }) => {

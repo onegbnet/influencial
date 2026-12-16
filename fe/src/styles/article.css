@@ -1,5 +1,5 @@
 /* 文章页（pages/[site]/[...path].astro）、维基条目页（pages/wiki/[...title].astro）的正文，和站点的文章列表（pages/[site]/index.astro）。
-   正文是 WordPress、维基渲染出来的 HTML（ognb 整理过，颜色和字体去掉了），这里只给通用的排版：段落、标题、图、表格、引用、列表、脚注，
+   正文是 WordPress、维基渲染出来的 HTML（后端 整理过，颜色和字体去掉了），这里只给通用的排版：段落、标题、图、表格、引用、列表、脚注，
    纯黑白灰，跟全站一样层次靠字重、间距和灰阶。三个页面各自在 frontmatter 里 import 这个文件。 */
 .prose {
   overflow-wrap: anywhere;

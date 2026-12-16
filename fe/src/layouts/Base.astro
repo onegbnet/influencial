@@ -14,7 +14,7 @@ import Intro from '../components/Intro.astro';
 import ThemeIcon from '../components/ThemeIcon.astro';
 import { jsdelivrHost } from '../lib/cdn';
 import { SECTION_KEY, SECTION_LINK } from '../lib/sections';
-import { chatReady, type MediaKind } from '../lib/ognb';
+import { chatReady, type MediaKind } from '../lib/backend';
 import type { Source } from '../lib/sources';
 import type { Section } from '../lib/to';
 
@@ -69,7 +69,7 @@ const CCS = `https://${jsdelivrHost(Astro.locals.runtime?.cf)}/gh/onegbnet/ccs@$
 // 首屏出来就是对的颜色，不会有"先出默认色、等 JS 跑完才纠正"那一下闪烁。
 const themeCookie = Astro.cookies.get('theme')?.value;
 const theme = themeCookie === 'dark' || themeCookie === 'light' ? themeCookie : undefined;
-// 对话框（components/Chat.astro）：站内页面都有，跳转页和后台不放；ognb 说机器人不能用（没填令牌、没绑定、停了）就不放，联系那一项发邮件。
+// 对话框（components/Chat.astro）：站内页面都有，跳转页和后台不放；后端说机器人不能用（没填令牌、没绑定、停了）就不放，联系那一项发邮件。
 // 联邦中枢（lib/hub.ts）的页面：没有网站的页脚（建站手记、社交）和联系那一项（对话框、邮件）。
 const hub = !!Astro.locals.hub;
 const chatOn = !bare && !hub && (await chatReady(Astro.locals.runtime, Astro.url.origin));

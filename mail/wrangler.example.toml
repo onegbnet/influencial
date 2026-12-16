@@ -1,9 +1,9 @@
 # 收 hi@example.org 邮件的 Worker（见 worker.js、仓库根 README「hi@example.org」）。没有路由：由 example.org 的邮件转发规则把 hi@ 的信交给它。
-# 机密 OGNB_MAIL_TOKEN（交信给 ognb 的令牌）用 wrangler secret put 放。
-name = "mail-to-ognb"
+# 机密 INFLUENCIAL_MAIL_TOKEN（交信给 后端 的令牌）用 wrangler secret put 放。
+name = "mail-to-后端"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
 
 [vars]
-OGNB_API_BASE = "https://api.example.org"
+INFLUENCIAL_API_BASE = "https://api.example.org"

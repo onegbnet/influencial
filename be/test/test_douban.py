@@ -223,7 +223,7 @@ srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
 os.makedirs(env.data / "secrets", exist_ok=True)
 HANDLE = env.extra_schema("PROD_") + env.source_readonly()
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\n" + HANDLE)
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\n" + HANDLE)
 
 
 def get(path, token="tok"):
@@ -253,7 +253,7 @@ json.dump(config, open(common.CONFIG_FILE, "w"))
 items = json.loads(get("/v1/douban/works")[1])["items"]
 ok([i["id"] for i in items if i["featured"]] == ["1003"], "a single id as a string also works")
 
-# 后台写精选：只认 OGNB_ADMIN_TOKEN；保存过以后以后台的为准，空列表就是不要
+# 后台写精选：只认 INFLUENCIAL_ADMIN_TOKEN；保存过以后以后台的为准，空列表就是不要
 def put(path, body, token="adm"):
     data = body if isinstance(body, bytes) else json.dumps(body).encode()
     h = {"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})}
@@ -264,7 +264,7 @@ def put(path, body, token="adm"):
         return e.code, json.loads(e.read())
 
 ok(put("/v1/admin/featured", {"ids": ["1001"]})[0] == 503, "no admin token configured -> 503 (never open)")
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\n" + HANDLE)
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\n" + HANDLE)
 ok(put("/v1/admin/featured", {"ids": ["1001"]}, token="tok")[0] == 401, "read token cannot write")
 ok(put("/v1/admin/featured", {"ids": ["1001"]}, token=None)[0] == 401, "no token -> 401")
 ok(get("/v1/admin/featured", token="tok")[0] == 401, "read token cannot touch /v1/admin/")
@@ -286,8 +286,8 @@ ok([(i["cover_width"], i["cover_height"]) for i in items] == [(540, 783), (540, 
 ok(get("/v1/douban/works", token=None)[0] == 401, "works needs token")
 
 # 预览站有自己的库：精选各存各的、互不影响；作品和封面都从数据源库来；预览库没配就 503
-SECRETS = env.data / "secrets" / "ognb.env"
-SECRETS.write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\nOGNB_PREVIEW_API_TOKEN=ptok\nOGNB_PREVIEW_ADMIN_TOKEN=padm\n" + HANDLE)
+SECRETS = env.data / "secrets" / "influencial.env"
+SECRETS.write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\nINFLUENCIAL_PREVIEW_API_TOKEN=ptok\nINFLUENCIAL_PREVIEW_ADMIN_TOKEN=padm\n" + HANDLE)
 ok(get("/v1/douban/works", token="ptok")[0] == 503 and put("/v1/admin/featured", {"ids": ["1004"]}, token="padm")[0] == 503
    and get("/v1/douban/covers/1001/s7777.jpg", token="ptok")[0] == 200, "preview db not configured -> works/featured 503, covers fine")
 SECRETS.write_text(SECRETS.read_text() + env.extra_schema("PREVIEW_"))
@@ -306,7 +306,7 @@ ok([i["id"] for i in json.loads(get("/v1/douban/works", token="ptok")[1])["items
 ok(json.loads(get("/v1/douban/works", token="ptok")[1]) == {"items": [dict(i, featured=i["id"] == "1004") for i in
    json.loads(get("/v1/douban/works")[1])["items"]]}, "preview works = prod works, only featured differs")
 ok(get("/v1/douban/covers/1001/s7777.jpg", token="ptok")[1] == get("/v1/douban/covers/1001/s7777.jpg")[1], "same covers")
-SECRETS.write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\n" + HANDLE)
+SECRETS.write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\n" + HANDLE)
 put("/v1/admin/featured", {"ids": []})
 
 s, body, h = get("/v1/douban/covers/1001/s7777.jpg")

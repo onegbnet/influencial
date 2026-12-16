@@ -2,7 +2,7 @@
 这个站点能用的全部条目；挑哪些、怎么排，是选取（selection.py）的事。
 
 平台号是「平台.内容类型」（`github.repo`）。条目的 `url` 是站内地址：本站的页面，或经跳转页 /to/… 去站外。
-图的地址也是站内的（本站的图片代理 /img/…、裸图 /image/…），跟前端 fe/src/lib/ognb.ts 里拼法一样。
+图的地址也是站内的（本站的图片代理 /img/…、裸图 /image/…），跟前端 fe/src/lib/backend.ts 里拼法一样。
 文字照平台给的原样放（微博是 m.weibo.cn 的 HTML，摘要里有 [图片] 这类占位词），显示前怎么洗是渲染器的事。
 
 只读数据源库、跟站点无关的平台，整份条目在进程里留着（数据几小时才抓一次）：过了 CACHE_SECONDS 先照旧用、另开一个线程去换新的，
@@ -17,7 +17,7 @@ import time
 
 import store
 from common import cfg, log
-from one import item_id, iso, to_link
+from vocab import item_id, iso, to_link
 
 CACHE_SECONDS = 60
 _cache: dict[str, tuple[float, list[dict]]] = {}
@@ -116,7 +116,7 @@ WECHAT_ID = re.compile(r"^[A-Za-z0-9_=-]+~\d+~\d+~[0-9a-f]{32}$")
 
 
 def wechat_to_id(url: str) -> str | None:
-    """原文地址里的 __biz、mid、idx、sn 四个参数连成跳转页用的号（跟前端 ognb.ts 的 wechatToId 一样）；认不出来是 None。"""
+    """原文地址里的 __biz、mid、idx、sn 四个参数连成跳转页用的号（跟前端 backend.ts 的 wechatToId 一样）；认不出来是 None。"""
     from urllib.parse import parse_qs, urlparse
     u = urlparse(url)
     if u.hostname != "mp.weixin.qq.com":

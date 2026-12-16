@@ -192,7 +192,7 @@ asked.clear()
 r = commons.run(conn)
 R = rows()
 ok(r is None and status()["state"] == "ok" and status()["files"] == 5 and status()["used"] == 3 and set(R) == set(FILES), f"all files saved, 3 used: {status()}")
-ok(asked[0][2].startswith("ognb/") and asked[0][1].get("list") == "allimages" and "aicontinue" not in asked[0][1]
+ok(asked[0][2].startswith("influencial/") and asked[0][1].get("list") == "allimages" and "aicontinue" not in asked[0][1]
    and sum(1 for a in asked if a[1].get("list") == "allimages" and "aicontinue" in a[1]) == 1, "polite UA; the rate-limited request is retried; list paged to the end")
 # A：两批 globalusage 合并，只留 Wikipedia 条目页（去掉用户页、Commons 自己的页面）
 ok([(x["wiki"], x["title"]) for x in R["A.jpg"]["usage"]] == [("en.wikipedia.org", "Banteay Kdei"), ("zh.wikipedia.org", "斑黛喀蒂寺"), ("de.wikipedia.org", "Banteay Kdei")]
@@ -249,7 +249,7 @@ ok(commons.run(conn) is None and status()["state"] == "ok" and rows()["On_ja.web
 
 # 接口
 (env.data / "secrets").mkdir(exist_ok=True)
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\nOGNB_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\nINFLUENCIAL_ADMIN_TOKEN=adm\n" + env.extra_schema("PROD_") + env.source_readonly())
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
 

@@ -1,7 +1,7 @@
 ---
 // 后台「内容」的「思想」Tab。思想栏的知乎摘录（所有者定的）：首页「思想」除了微博语录，还放所有者在这里从知乎回答里手动摘的段落，只放这里加的；
-// 每条必须是回答原文里连续的一段、一字不差——ognb 保存时核对原文（空格和换行不算），存的是原文里那一段。
-// 选进来的回答，动态栏的知乎那格不再放。摘录存在 ognb 里这个站点的库，正式站、预览站各存各的。
+// 每条必须是回答原文里连续的一段、一字不差——后端保存时核对原文（空格和换行不算），存的是原文里那一段。
+// 选进来的回答，动态栏的知乎那格不再放。摘录存在后端里这个站点的库，正式站、预览站各存各的。
 // 也可以「全文选录」：整篇回答原样放进思想栏（所有者要的），只能删、不能改；整篇超过字数上限的回答不出这个按钮（所有者定的）。
 // 分两个下级 Tab（所有者定的）：「知乎回答查询」（默认）按热度（热度 0 的不列）、按日期或随机拣选列回答，一页 50 篇；
 // 「已选的摘录」（?view=picked）是存着的全部摘录。?answer=<回答号> 是一篇回答的原文、全文选录和摘录框，再带 &edit=<第几条> 是改那一条。
@@ -9,7 +9,7 @@
 import When from '../../../components/When.astro';
 import Admin from '../../../layouts/Admin.astro';
 import { adminThoughts, adminSetThoughts, adminAnswers, adminAnswer, ADMIN_ANSWERS_PAGE, type AdminAnswerOrder, type ThoughtInput, type ThoughtState } from '../../../lib/admin';
-import { cleanSummary } from '../../../lib/ognb';
+import { cleanSummary } from '../../../lib/backend';
 
 const runtime = Astro.locals.runtime;
 const params = Astro.url.searchParams;
@@ -52,7 +52,7 @@ if (Astro.request.method === 'POST') {
   const text = String(form.get('text') ?? '');
   const index = Number(form.get('index') ?? -1);
   if (!current) {
-    error = '连不上 ognb，读不到现有的摘录';
+    error = '连不上后端，读不到现有的摘录';
   } else {
     const items = current.map((t): ThoughtInput => (t.full ? { answer: t.answer, full: true } : { answer: t.answer, text: t.text }));
     // 删、改按第几条认，再核一下那一条还是页面上看到的那条，免得列表在别处变过之后删错。
@@ -124,7 +124,7 @@ const subtabs = [
       <p class="admin-hint"><a class="back" href={listHref({}, view === 'query' ? `#answer-${answerId}` : '')}>← 回到{view === 'picked' ? '已选的摘录' : '查询结果'}</a></p>
       {error && <p class="admin-alert admin-alert-strong">没保存成：{error}</p>}
       {page === null ? (
-        <p class="admin-alert admin-alert-strong">连不上 ognb，读不到这篇回答。</p>
+        <p class="admin-alert admin-alert-strong">连不上后端，读不到这篇回答。</p>
       ) : page === 'missing' ? (
         <p class="admin-alert admin-alert-strong">数据源里没有这篇回答（{answerId}）。</p>
       ) : (
@@ -183,7 +183,7 @@ const subtabs = [
       {saved && <p class="admin-alert">已保存。</p>}
       {error && <p class="admin-alert admin-alert-strong">没保存成：{error}</p>}
       {current === null ? (
-        <p class="admin-alert admin-alert-strong">连不上 ognb，读不到现有的摘录。</p>
+        <p class="admin-alert admin-alert-strong">连不上后端，读不到现有的摘录。</p>
       ) : current.length === 0 ? (
         <p class="admin-hint">还没有。到<a href="/admin/content/thoughts">知乎回答查询</a>里找一篇回答，摘一段进来。</p>
       ) : (
@@ -230,7 +230,7 @@ const subtabs = [
         <button type="submit" class="admin-btn">查询</button>
       </form>
       {answers === null ? (
-        <p class="admin-alert admin-alert-strong">连不上 ognb，读不到知乎回答。</p>
+        <p class="admin-alert admin-alert-strong">连不上后端，读不到知乎回答。</p>
       ) : (
         <>
           <p class="admin-hint">{listHint(answers)}{answers.items.length > 0 && '点一篇进去摘一段或全文选录。'}</p>

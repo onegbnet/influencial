@@ -11,13 +11,14 @@
 时间一律存 Unix 秒（bigint），对外给 ISO 时间由 API 负责转。
 """
 
+import re
 import json
 import os
 
 import psycopg
 from psycopg.rows import dict_row
 
-from common import load_secrets, now
+from common import instance_setting, load_secrets, now
 
 KV = """
 CREATE TABLE IF NOT EXISTS kv (
@@ -110,8 +111,8 @@ CREATE TABLE IF NOT EXISTS douban_photos (
 );
 ALTER TABLE douban_photos ADD COLUMN IF NOT EXISTS title text;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ognb_ro') THEN
-    GRANT SELECT ON douban_photos TO ognb_ro;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '__READER__') THEN
+    GRANT SELECT ON douban_photos TO __READER__;
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS zhihu_contents_likes ON zhihu_contents (like_count DESC, id DESC);
@@ -201,10 +202,10 @@ CREATE TABLE IF NOT EXISTS zhihu_videos (
   raw         jsonb NOT NULL,
   fetched_at  bigint NOT NULL
 );
--- 接口进程用只读角色 ognb_ro 连数据源库，新表要给它读的权限（测试库里没有这个角色就跳过）。
+-- 接口进程用只读角色（config.json 的 instance.db_reader_role） 连数据源库，新表要给它读的权限（测试库里没有这个角色就跳过）。
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ognb_ro') THEN
-    GRANT SELECT ON bilibili_videos, bilibili_collections, youtube_videos, zhihu_videos TO ognb_ro;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '__READER__') THEN
+    GRANT SELECT ON bilibili_videos, bilibili_collections, youtube_videos, zhihu_videos TO __READER__;
   END IF;
 END $$;
 -- 拍摄参数和地点（flickr_details.py）：exif 是 {"camera": Flickr 认出的相机名, "tags": {EXIF 字段名: 原样文本}}，
@@ -287,7 +288,7 @@ CREATE TABLE IF NOT EXISTS douban_reviews (
   last_seen_at  bigint NOT NULL
 );
 
--- WordPress（wordpress.py）：所有者自己的 WordPress（多站点，内网的 ogn-wp）里各站点已发布的文章和页面。
+-- WordPress（wordpress.py）：所有者自己的 WordPress（多站点，内网的 wp）里各站点已发布的文章和页面。
 -- site 是站点在多站点里的路径（主站是空串，其余如 asahi）。站点的名字和副标题在 wordpress_sites；
 -- last_seen_at 早于 kv 里 wordpress:last_full_list_at 的站点已经不可用（删了、归档了），文章、分类、媒体也是这样判断没了。
 CREATE TABLE IF NOT EXISTS wordpress_sites (
@@ -342,7 +343,7 @@ CREATE TABLE IF NOT EXISTS wordpress_terms (
 );
 -- 媒体库里公开的文件：附在已发布的文章上的，和没附在哪篇上的（post 是它附在哪篇上，0 是没附）；附在没发布的文章上的接口不给。
 -- path 是原文件在程序里的地址（/wp-content/uploads/…，多站点的带 sites/<站点号>/），sizes 是 WordPress 生成的各档缩略图
--- {档名: {path, width, height}}；不是图片的没有宽高（0）。图不存，要用时按 path 到 ogn-wp 现取，只取这张表里有的。
+-- {档名: {path, width, height}}；不是图片的没有宽高（0）。图不存，要用时按 path 到 wp 现取，只取这张表里有的。
 CREATE TABLE IF NOT EXISTS wordpress_media (
   site          text NOT NULL,
   id            bigint NOT NULL,
@@ -360,7 +361,7 @@ CREATE TABLE IF NOT EXISTS wordpress_media (
   PRIMARY KEY (site, id)
 );
 
--- MediaWiki（mediawiki.py）：所有者自己的维基（内网的 ogn-mw）。id 是页面号，ns 是名字空间号（0 正文、6 文件、14 分类），
+-- MediaWiki（mediawiki.py）：所有者自己的维基（内网的 mediawiki）。id 是页面号，ns 是名字空间号（0 正文、6 文件、14 分类），
 -- title 带名字空间前缀（接口给的样子）。touched 是这一行取数时维基给的「页面上次失效的时间」（自己改了、它用到的页面变了都会动），
 -- 列表里的跟它不一样就重取。html 是解析好的正文，wikitext 是源码，display_title 是显示用的标题（HTML），
 -- categories 是所属分类（不带前缀、不含隐藏分类），links 是正文里的站内链接 [{ns, title, exists}]，images 是用到的文件名，sections 是章节。
@@ -391,7 +392,7 @@ ALTER TABLE mediawiki_pages ADD COLUMN IF NOT EXISTS created_at bigint;
 CREATE INDEX IF NOT EXISTS mediawiki_pages_title ON mediawiki_pages (ns, title);
 -- 维基里上传的文件。name 是文件名（不带「文件:」前缀，空格写成下划线），path 是原图在程序里的地址（/images/ 下按 hash 分的两层目录，
 -- 接口给的样子：非 ASCII 的文件名是百分号编码的）。
--- 图不存，要用时按 path 到 ogn-mw 现取。last_seen_at 早于 kv 里 mediawiki:last_full_list_at 的，文件已经删了。
+-- 图不存，要用时按 path 到 mediawiki 现取。last_seen_at 早于 kv 里 mediawiki:last_full_list_at 的，文件已经删了。
 CREATE TABLE IF NOT EXISTS mediawiki_files (
   name          text PRIMARY KEY,
   path          text NOT NULL,
@@ -406,8 +407,8 @@ CREATE TABLE IF NOT EXISTS mediawiki_files (
   last_seen_at  bigint NOT NULL
 );
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ognb_ro') THEN
-    GRANT SELECT ON wordpress_sites, wordpress_posts, wordpress_terms, wordpress_media, mediawiki_pages, mediawiki_files TO ognb_ro;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '__READER__') THEN
+    GRANT SELECT ON wordpress_sites, wordpress_posts, wordpress_terms, wordpress_media, mediawiki_pages, mediawiki_files TO __READER__;
   END IF;
 END $$;
 
@@ -440,8 +441,8 @@ CREATE TABLE IF NOT EXISTS instagram_files (
   fetched_at bigint NOT NULL
 );
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ognb_ro') THEN
-    GRANT SELECT ON instagram_media, instagram_files TO ognb_ro;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '__READER__') THEN
+    GRANT SELECT ON instagram_media, instagram_files TO __READER__;
   END IF;
 END $$;
 
@@ -471,8 +472,8 @@ CREATE TABLE IF NOT EXISTS commons_files (
   last_seen_at      bigint NOT NULL
 );
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ognb_ro') THEN
-    GRANT SELECT ON commons_files TO ognb_ro;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '__READER__') THEN
+    GRANT SELECT ON commons_files TO __READER__;
   END IF;
 END $$;
 
@@ -504,8 +505,8 @@ ALTER TABLE wechat_articles ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAUL
 CREATE UNIQUE INDEX IF NOT EXISTS wechat_articles_pub ON wechat_articles (article_id, idx);
 CREATE INDEX IF NOT EXISTS wechat_articles_created ON wechat_articles (created_at DESC, id DESC);
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ognb_ro') THEN
-    GRANT SELECT ON wechat_articles TO ognb_ro;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '__READER__') THEN
+    GRANT SELECT ON wechat_articles TO __READER__;
   END IF;
 END $$;
 -- GitHub（github.py）：所有者组织的公开仓库。id 是 GitHub 的仓库号（改了名不变），name 是仓库名（地址里的那段），language 是 GitHub 认的主要语言
@@ -532,8 +533,8 @@ CREATE TABLE IF NOT EXISTS github_repos (
 -- 跟现在的 pushed_at 不一样才重取；null 是还没取过。
 ALTER TABLE github_repos ADD COLUMN IF NOT EXISTS commits jsonb, ADD COLUMN IF NOT EXISTS commits_pushed_at bigint;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ognb_ro') THEN
-    GRANT SELECT ON github_repos TO ognb_ro;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '__READER__') THEN
+    GRANT SELECT ON github_repos TO __READER__;
   END IF;
 END $$;
 
@@ -567,8 +568,8 @@ CREATE TABLE IF NOT EXISTS douban_interests (
 );
 CREATE INDEX IF NOT EXISTS douban_interests_kind ON douban_interests (kind, status, created_at DESC);
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ognb_ro') THEN
-    GRANT SELECT ON douban_interests TO ognb_ro;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '__READER__') THEN
+    GRANT SELECT ON douban_interests TO __READER__;
   END IF;
 END $$;
 -- 对话框的 Telegram 那一头（telegram.py）：telegram_sent 是转给所有者的每条访客消息在 Telegram 上的号（会话号 + 消息号）
@@ -595,8 +596,8 @@ CREATE TABLE IF NOT EXISTS telegram_replies (
 );
 CREATE INDEX IF NOT EXISTS telegram_replies_thread ON telegram_replies (thread, id);
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ognb_ro') THEN
-    GRANT SELECT ON telegram_sent, telegram_replies TO ognb_ro;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '__READER__') THEN
+    GRANT SELECT ON telegram_sent, telegram_replies TO __READER__;
   END IF;
 END $$;
 """
@@ -746,7 +747,15 @@ def has_site(site: str) -> bool:
 
 
 def _connect(params: dict) -> psycopg.Connection:
-    return psycopg.connect(row_factory=dict_row, connect_timeout=10, application_name="ognb", **params)
+    return psycopg.connect(row_factory=dict_row, connect_timeout=10, application_name="influencial", **params)
+
+
+def reader_role() -> str:
+    """接口进程连数据源库用的只读角色名（config.json 的 instance.db_reader_role），建表时给它授权。"""
+    name = instance_setting("db_reader_role", "influencial_ro")
+    if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", name):
+        raise ValueError(f"instance.db_reader_role 不是合法的角色名：{name!r}")
+    return name
 
 
 def connect(init: bool = False) -> psycopg.Connection:
@@ -754,7 +763,7 @@ def connect(init: bool = False) -> psycopg.Connection:
     s = load_secrets()
     conn = _connect({kw: s[k] for k, kw in _KEYS.items() if s.get(k)})
     if init:
-        conn.execute(SCHEMA)
+        conn.execute(SCHEMA.replace("__READER__", reader_role()))
         conn.commit()
     return conn
 

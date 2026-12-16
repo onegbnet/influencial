@@ -115,7 +115,7 @@ ok(r is None and status()["contents_missing"] == 0, f"content retried: r={r}")
 srv = api.start(port=0)
 base = f"http://127.0.0.1:{srv.server_address[1]}"
 os.makedirs(env.data / "secrets", exist_ok=True)
-(env.data / "secrets" / "ognb.env").write_text("OGNB_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
+(env.data / "secrets" / "influencial.env").write_text("INFLUENCIAL_API_TOKEN=tok\n" + env.extra_schema("PROD_") + env.source_readonly())
 
 
 def get(path, token="tok"):

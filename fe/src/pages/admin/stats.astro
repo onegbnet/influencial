@@ -1,15 +1,15 @@
 ---
 // 后台的访问统计页，从本机 logflare 的统计页搬来（所有者要的），排法、视图、交互照它，配色换成本站的黑白灰。
-// 数据在 ognb（visits.py），页面经 /admin/api/stats 取；交互都在 public/admin-stats.js（本站 CSP 不放行内联脚本），
+// 数据在后端（visits.py），页面经 /admin/api/stats 取；交互都在 public/admin-stats.js（本站 CSP 不放行内联脚本），
 // 它要的初始数据放在下面那个 type="application/json" 的块里（只是数据，浏览器不执行）。
 // 画图库照 logflare 用 jsDelivr 上的 Chart.js（趋势图）和 d3 + topojson（世界地图、页面流转图），锁定版本。
 import Admin from '../../layouts/Admin.astro';
 import { jsdelivrHost } from '../../lib/cdn';
-import { ognbFetch } from '../../lib/ognb';
+import { backendFetch } from '../../lib/backend';
 import { SKIP_COOKIE } from '../../lib/visit';
 
 // 统计只看后台所在的这个站（预览站、正式站分开记，见 lib/visit.ts）。
-const range = await ognbFetch(Astro.locals.runtime, `/v1/admin/stats?metric=range&selfHost=${encodeURIComponent(Astro.url.hostname)}`)
+const range = await backendFetch(Astro.locals.runtime, `/v1/admin/stats?metric=range&selfHost=${encodeURIComponent(Astro.url.hostname)}`)
   .then((r) => (r?.ok ? (r.json() as Promise<{ minTs: string; maxTs: string }>) : null))
   .catch(() => null);
 const skipped = Astro.cookies.get(SKIP_COOKIE)?.value === '1';
@@ -35,7 +35,7 @@ const LIB = `https://${config.cdn}/npm`;
 ---
 <Admin title="统计" active="stats" subtabs={[{ label: '访问', href: '/admin/stats', current: true }, { label: '项目展示与点击', href: '/admin/stats-items', current: false }, { label: '站外转发', href: '/admin/stats-forward', current: false }]}>
   <div class="stats">
-    {!range && <p class="admin-alert admin-alert-strong">连不上 ognb，读不到统计数据。</p>}
+    {!range && <p class="admin-alert admin-alert-strong">连不上后端，读不到统计数据。</p>}
 
     <div id="ac-empty" class="ac-empty" hidden>
       <p><strong>还没有访问数据。</strong>首页有人打开以后，这里就会有统计。</p>

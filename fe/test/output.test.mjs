@@ -1,6 +1,6 @@
-// 测 src/lib/one.ts：向 ognb 要首页的现场选取（带地区、栏目，不走缓存）、取不到返回 null、按栏目取条目。不联网。
+// 测 src/lib/output.ts：向后端要首页的现场选取（带地区、栏目，不走缓存）、取不到返回 null、按栏目取条目。不联网。
 // 用法（在 fe/ 下）：node --experimental-strip-types test/one.test.mjs
-import { homeOutputs, sectionItems, sectionOutputs, rawOf, imageOf, pickVariant } from '../src/lib/one.ts';
+import { homeOutputs, sectionItems, sectionOutputs, rawOf, imageOf, pickVariant } from '../src/lib/output.ts';
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
@@ -16,7 +16,7 @@ globalThis.fetch = async (url, opts) => {
   if (mode === 'junk') return new Response('<html>', { status: 200 });
   return new Response(JSON.stringify({ '@context': [], outputs: [out('interests', ['a', 'b']), out('updates', ['c']), out('interests', ['d'])] }), { status: 200 });
 };
-const rt = { env: { OGNB_API_TOKEN: 't' }, ctx: { waitUntil: (p) => p } };
+const rt = { env: { INFLUENCIAL_API_TOKEN: 't' }, ctx: { waitUntil: (p) => p } };
 
 const got = await homeOutputs(rt, 'CN');
 ok(urls.at(-1) === 'https://api.example.org/v1/home?region=CN' && got.length === 3, `asks with region: ${urls.at(-1)}`);

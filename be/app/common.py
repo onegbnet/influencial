@@ -7,10 +7,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # 数据卷的挂载点。环境变量只给本地测试指到临时目录用，线上不设。
-DATA = Path(os.environ.get("OGNB_DATA", "/data"))
+DATA = Path(os.environ.get("INFLUENCIAL_DATA", "/data"))
 
 # 凭证文件由 运维 放进数据卷（只有容器能读），格式是一行一个 KEY=VALUE。
-SECRETS_FILE = DATA / "secrets" / "ognb.env"
 
 # 可调的设置都在这个文件里，不用环境变量：box 的环境变量只能在建容器时定，改一个就得重建容器。
 # 每次用到都现读，所以 box-push 一份新的 config.json 就生效，进程不用重启。
@@ -57,10 +56,23 @@ def beijing_day(ts: int | None = None) -> str:
     return datetime.fromtimestamp(ts if ts is not None else now(), BEIJING).strftime("%Y-%m-%d")
 
 
+def instance_setting(key: str, default: str) -> str:
+    """config.json 的 instance 里一项可以不写的设置。"""
+    try:
+        return str(cfg("instance", key))
+    except (OSError, KeyError):
+        return default
+
+
+def secrets_file() -> Path:
+    """凭证文件：数据卷的 secrets/ 下，文件名由 config.json 的 instance.secrets_file 定（运维放进来的那个）。"""
+    return DATA / "secrets" / instance_setting("secrets_file", "influencial.env")
+
+
 def load_secrets() -> dict[str, str]:
     """读凭证文件。文件不存在就返回空表，由各任务自己决定缺凭证时怎么办。"""
     try:
-        text = SECRETS_FILE.read_text(encoding="utf-8")
+        text = secrets_file().read_text(encoding="utf-8")
     except FileNotFoundError:
         return {}
     out = {}

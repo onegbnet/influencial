@@ -1,4 +1,4 @@
-"""ognb 的接口进程：只提供 HTTP API（api.py），不抓取。抓取是另一个容器（main.py）。
+"""后端的接口进程：只提供 HTTP API（api.py），不抓取。抓取是另一个容器（main.py）。
 
 只读数据源库（抓取写的那个），读写各站点自己的库（访问统计、后台设置）；另有一个线程把访问统计转发给站外统计（forward.py）。容器里的卷和"代码变了就退出"的做法跟 main.py 一样。
 """
@@ -23,7 +23,7 @@ TICK = 30
 def main() -> int:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     stamp = code_stamp()
-    log(f"ognb 接口进程启动（uid {os.getuid()}）")
+    log(f"接口进程启动（uid {os.getuid()}）")
 
     waiting = False
     while not store.has_handle():

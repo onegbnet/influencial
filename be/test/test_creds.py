@@ -16,7 +16,7 @@ import api, bilibili_login, creds, inbox, store
 
 conn = store.connect(init=True)
 os.makedirs(env.data / "secrets", exist_ok=True)
-SECRETS = env.data / "secrets" / "ognb.env"
+SECRETS = env.data / "secrets" / "influencial.env"
 SECRETS.write_text("FLICKR_API_KEY=from-file\nBILIBILI_SESSDATA=file-sess\n")
 
 # ---- 凭据存储 ----
@@ -188,7 +188,7 @@ inbox.store = types.SimpleNamespace(connect=lambda: psycopg.connect(), kv_del=st
 config["inbox"]["url"] = ibase
 json.dump(config, open(common.CONFIG_FILE, "w"))
 HANDLE = env.extra_schema("PREVIEW_") + env.source_readonly()
-SECRETS.write_text("OGNB_PREVIEW_API_TOKEN=rtok\nOGNB_PREVIEW_ADMIN_TOKEN=atok\n" + HANDLE)
+SECRETS.write_text("INFLUENCIAL_PREVIEW_API_TOKEN=rtok\nINFLUENCIAL_PREVIEW_ADMIN_TOKEN=atok\n" + HANDLE)
 asrv = api.start(port=0)
 abase = f"http://127.0.0.1:{asrv.server_address[1]}"
 ok(call(abase, "GET", "/v1/admin/creds")[0] == 401 and call(abase, "GET", "/v1/admin/creds", tok="rtok")[0] == 401, "relay needs the admin token")

@@ -1,11 +1,11 @@
 ---
 // 后台「内容」的「影像」Tab。视频配对（所有者定的，照 IvyPress 的「视频平台映射表」）：同一个素材在 B站和 YouTube 上各一份，这里手工配对；
-// 配了对的，大陆访客看 B站那一份、境外访客看 YouTube 那一份（lib/ognb.ts 的 pickVideo）。对照表存在 ognb 里这个站点的库，
+// 配了对的，大陆访客看 B站那一份、境外访客看 YouTube 那一份（lib/backend.ts 的 pickVideo）。对照表存在后端里这个站点的库，
 // 正式站、预览站各配各的。每个 B站视频一行，从 YouTube 的视频里挑一个（或不配）；一个 YouTube 视频只能配一次。
 import When from '../../../components/When.astro';
 import Admin from '../../../layouts/Admin.astro';
 import { adminVideoPairs, adminSetVideoPairs } from '../../../lib/admin';
-import { bilibiliCoverSrc, beijingDate, formatDuration } from '../../../lib/ognb';
+import { bilibiliCoverSrc, beijingDate, formatDuration } from '../../../lib/backend';
 
 let error: string | null = null;
 if (Astro.request.method === 'POST') {
@@ -28,7 +28,7 @@ const paired = data?.pairs.length ?? 0;
   {saved && <p class="admin-alert">已保存。</p>}
   {error && <p class="admin-alert admin-alert-strong">没保存成：{error}</p>}
   {!data ? (
-    <p class="admin-alert admin-alert-strong">连不上 ognb，读不到视频列表。</p>
+    <p class="admin-alert admin-alert-strong">连不上后端，读不到视频列表。</p>
   ) : (
     <>
       <p class="admin-hint">B站 {data.bilibili.length} 个、YouTube {data.youtube.length} 个视频，已配 {paired} 对。</p>

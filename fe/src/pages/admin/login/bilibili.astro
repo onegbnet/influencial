@@ -1,5 +1,5 @@
 ---
-// B站扫码登录：打开这一页就向抓取进程要一个登录二维码（经 ognb 转话，见 lib/admin.ts），页面画出来给所有者用手机 App 扫；
+// B站扫码登录：打开这一页就向抓取进程要一个登录二维码（经后端转话，见 lib/admin.ts），页面画出来给所有者用手机 App 扫；
 // public/admin-login.js 每两秒经 /admin/api/login-bilibili/<id> 问一次进展，成了就回仪表盘。登录状态由抓取进程存、续期。
 // 二维码用 jsDelivr 上锁定版本的 qrcode-generator 在浏览器里画（第三方库不打包进来，大陆走镜像，见 lib/cdn.ts）。
 import Admin from '../../../layouts/Admin.astro';

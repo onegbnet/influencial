@@ -1,9 +1,9 @@
 ---
 // 照片页：/photo/{id}。按 id 的格式认数据源（lib/media.ts，照 IvyPress）：纯数字是 Flickr，8 位以内的是 Piwigo，
 // 10–14 位的 shortcode 是 Instagram（rewrite 到 pages/ig/[id].astro）。
-// 格式对也要在数据源的全量表里才渲染：认不出的格式、ognb 说没有、已经不在照片流里（删了或设为不公开）一律 404；
-// ognb 连不上又没有缓存回 503。
-// 大图适配屏幕（本站的最高原则是适配移动设备，所有者定的）：各档裸图 /image/{id}/{尺寸} 都列进 srcset（lib/ognb.ts 的 flickrBigImage），
+// 格式对也要在数据源的全量表里才渲染：认不出的格式、后端说没有、已经不在照片流里（删了或设为不公开）一律 404；
+// 后端连不上又没有缓存回 503。
+// 大图适配屏幕（本站的最高原则是适配移动设备，所有者定的）：各档裸图 /image/{id}/{尺寸} 都列进 srcset（lib/backend.ts 的 flickrBigImage），
 // 告诉浏览器图在页面上显示多宽，由浏览器按屏幕宽度和像素密度挑一档。图跳出正文那一栏、按窗口铺开，整张放得进一屏（styles/media.css 的
 // .photo-big），最大到默认档 l（1024，所有者定的；更大的几档 Flickr 不让本站取）。各档尺寸只给地址，页面上不放链接（所有者定的）。
 // 去 Flickr 上看：页头日期、来源、标题那一块整块链过去（所有者定的）；大陆访客打不开 Flickr，那一块不是链接，
@@ -21,7 +21,7 @@ import MediaBar from '../../components/MediaBar.astro';
 import { mediaSource, LICENSES } from '../../lib/media';
 import { piwigoId } from '../../lib/redirects';
 import { isMainlandChina } from '../../lib/region';
-import { flickrPhoto, flickrBigImage, bigImageStyle, bigImageSizes, flickrText, takenDate } from '../../lib/ognb';
+import { flickrPhoto, flickrBigImage, bigImageStyle, bigImageSizes, flickrText, takenDate } from '../../lib/backend';
 import { toLink } from '../../lib/to';
 import { photoParams } from '../../lib/exif';
 import '../../styles/media.css';

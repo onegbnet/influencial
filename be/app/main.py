@@ -1,4 +1,4 @@
-"""ognb 的抓取进程（数据源）：按时间表轮流跑各平台的抓取任务，只写数据源库。HTTP API 是另一个容器（serve.py）。
+"""后端的抓取进程（数据源）：按时间表轮流跑各平台的抓取任务，只写数据源库。HTTP API 是另一个容器（serve.py）。
 
 /app 是代码卷（box-push 推进来），/data 是数据卷。box 没有 restart 命令，
 所以主进程发现 /app 里的代码变了就自己退出，容器的重启策略（always）会马上用新代码把它拉起来。
@@ -32,7 +32,6 @@ import instagram  # noqa: E402
 import instagram_login  # noqa: E402
 import piwigo  # noqa: E402
 import mediawiki  # noqa: E402
-import migrate  # noqa: E402
 import wechat  # noqa: E402
 import weibo_import  # noqa: E402
 import wordpress  # noqa: E402
@@ -124,7 +123,7 @@ def main() -> int:
     # 容器里本进程是 PID 1，不装处理函数的话 SIGTERM 会被忽略，停容器要白等到被强杀。
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     stamp = code_stamp()
-    log(f"ognb 抓取进程启动（uid {os.getuid()}），任务：{', '.join(JOBS)}")
+    log(f"抓取进程启动（uid {os.getuid()}），任务：{', '.join(JOBS)}")
 
     waiting = False
     while not store.has_handle():
@@ -137,7 +136,6 @@ def main() -> int:
 
     conn = store.connect(init=True)
     store.prune_status(conn, {*JOBS, SELF, telegram.JOB})
-    migrate.run(conn)
     weibo_import.run(conn)
     douban.fill_sizes(conn)
     # 后台填凭据、扫码登录经接口进程转到这里（inbox.py）。

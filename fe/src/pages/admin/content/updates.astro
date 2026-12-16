@@ -1,9 +1,9 @@
 ---
 // 后台「内容」的「动态」Tab：所有者 WordPress 的文章。所有者定的：全部文章都列在这里，勾选的才在网站上显示——
-// 有文章页 /{站点}/{文章号}、列在站点的文章列表 /{站点} 里；进首页「动态」栏的站点（ognb 的 wordpress.feed_sites）
+// 有文章页 /{站点}/{文章号}、列在站点的文章列表 /{站点} 里；进首页「动态」栏的站点（后端的 wordpress.feed_sites）
 // 勾选的还进 WordPress 那一格的池子。没勾的网站上没有这一篇：别的文章里链到它的去掉链接、留文字，只有它用到的图也不给。
-// 按站点分下级 Tab（?site=<站点路径>，默认第一个），保存只换这个站点的勾选。勾选存在 ognb 里这个站点的库，正式站、预览站各勾各的。
-// 例外是不用勾选、文章全部显示的站点（ognb 的 wordpress.all_shown_sites，页脚链到它的文章列表）：只列文章，没有勾选框。
+// 按站点分下级 Tab（?site=<站点路径>，默认第一个），保存只换这个站点的勾选。勾选存在后端里这个站点的库，正式站、预览站各勾各的。
+// 例外是不用勾选、文章全部显示的站点（后端的 wordpress.all_shown_sites，页脚链到它的文章列表）：只列文章，没有勾选框。
 // 最后一个下级 Tab 是「公众号」（?site=wechat，所有者 2026-11-24 定的）：所有者认证号的全部文章列在这里，勾选的才进首页「动态」栏公众号那一格的池子；
 // 公众号的文章不在本站显示正文，点了直接去腾讯那边看（所以没有「本站页面」），这里的标题链到腾讯的原文。
 import When from '../../../components/When.astro';
@@ -62,7 +62,7 @@ const subtabs = [
   ) : site?.all_shown ? (
     <p class="admin-hint">{[
       `${site.name}的文章不用勾选，已发布的全部在网站上显示：都有自己的文章页，列在站点的文章列表 /${site.site} 里`,
-      `${site.feed ? '，还会被首页「动态」栏 WordPress 那一格抽到' : '；这个站点的文章不进首页'}。要改回勾选才显示，把它从 ognb 的 wordpress.all_shown_sites 里去掉。`,
+      `${site.feed ? '，还会被首页「动态」栏 WordPress 那一格抽到' : '；这个站点的文章不进首页'}。要改回勾选才显示，把它从后端的 wordpress.all_shown_sites 里去掉。`,
     ].join('')}</p>
   ) : (
   <p class="admin-hint">{[
@@ -99,7 +99,7 @@ const subtabs = [
       <button type="submit" class="admin-btn">保存</button>
     </form>
   ) : data === null ? (
-    <p class="admin-alert admin-alert-strong">连不上 ognb，读不到文章列表。</p>
+    <p class="admin-alert admin-alert-strong">连不上后端，读不到文章列表。</p>
   ) : !site ? (
     <p class="admin-alert">WordPress 里还没有已发布的文章。</p>
   ) : site.all_shown ? (
