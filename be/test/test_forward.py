@@ -47,7 +47,7 @@ fake = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
 threading.Thread(target=fake.serve_forever, daemon=True).start()
 FAKE = f"http://127.0.0.1:{fake.server_address[1]}"
 
-conf = json.load(open(APP / "config.json"))
+conf = json.load(open(APP / "config.example.json"))
 conf["analytics"].update(umami={"url": FAKE, "websites": {"prod": "site-prod", "preview": ""}},
                          ga4={"collect_url": FAKE + "/mp/collect", "debug_url": FAKE + "/debug/mp/collect"})
 

@@ -10,7 +10,7 @@ env = Env()
 ok = env.ok
 import common
 common.CONFIG_FILE = env.data / "config.json"
-json.dump(json.load(open(APP / "config.json")), open(common.CONFIG_FILE, "w"))
+json.dump(json.load(open(APP / "config.example.json")), open(common.CONFIG_FILE, "w"))
 import api, store, visits
 
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"

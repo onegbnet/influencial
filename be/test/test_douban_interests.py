@@ -12,7 +12,7 @@ env = Env()
 ok = env.ok
 import common
 common.CONFIG_FILE = env.data / "config.json"
-config = json.load(open(APP / "config.json"))
+config = json.load(open(APP / "config.example.json"))
 config["douban_interests"].update({"types": ["movie", "book"], "pause_seconds": 0})
 json.dump(config, open(common.CONFIG_FILE, "w"))
 import douban, douban_interests, store

@@ -10,7 +10,7 @@ env = Env()
 ok = env.ok
 import common
 common.CONFIG_FILE = env.data / "config.json"
-json.dump(json.load(open(APP / "config.json")), open(common.CONFIG_FILE, "w"))
+json.dump(json.load(open(APP / "config.example.json")), open(common.CONFIG_FILE, "w"))
 import creds, store, douban_login
 
 conn = store.connect(init=True)

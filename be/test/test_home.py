@@ -12,7 +12,7 @@ env = Env()
 ok = env.ok
 import common
 common.CONFIG_FILE = env.data / "config.json"
-config = json.load(open(APP / "config.json"))
+config = json.load(open(APP / "config.example.json"))
 json.dump(config, open(common.CONFIG_FILE, "w"))
 (env.data / "secrets").mkdir()
 (env.data / "secrets" / "ognb.env").write_text(env.extra_schema("PREVIEW_"))

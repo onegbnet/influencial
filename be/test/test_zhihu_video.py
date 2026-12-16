@@ -10,7 +10,7 @@ env = Env()
 ok = env.ok
 import common
 common.CONFIG_FILE = env.data / "config.json"
-config = json.load(open(APP / "config.json"))
+config = json.load(open(APP / "config.example.json"))
 config["videos"]["on_site"] = True
 json.dump(config, open(common.CONFIG_FILE, "w"))
 import api, store, zhihu_video

@@ -11,7 +11,7 @@ env = Env()
 ok = env.ok
 import common
 common.CONFIG_FILE = env.data / "config.json"
-config = json.load(open(APP / "config.json"))
+config = json.load(open(APP / "config.example.json"))
 json.dump(config, open(common.CONFIG_FILE, "w"))
 import itertools
 import api, douban, douban_reviews, store

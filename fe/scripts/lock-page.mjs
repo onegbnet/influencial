@@ -13,7 +13,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assembleLockPage } from '../../../ccs/mjs/build/lock.mjs';
-import instance from '../instance/instance.mjs';
+import instance from '#instance/instance.mjs';
 import { assetUrl } from '../src/lib/brand-url.mjs';
 
 const FE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

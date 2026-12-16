@@ -19,5 +19,11 @@
     "sharp@0.34.5": true,
     "workerd@1.20260114.0": true,
     "sharp@0.35.4": true
+  },
+  "imports": {
+    "#instance/*": {
+      "example-instance": "./instance.example/*",
+      "default": "./instance/*"
+    }
   }
 }

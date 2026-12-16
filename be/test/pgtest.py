@@ -33,6 +33,8 @@ class Env:
         sys.path.insert(0, str(APP))
         import deps
         deps.ensure(PYLIB)
+        import common
+        common.CONFIG_FILE = APP / "config.example.json"
         # main.py 会对 <数据目录>/pylib 再 ensure 一次，指过去免得每次测试都重新下载
         (self.data / "pylib").symlink_to(PYLIB)
         import psycopg

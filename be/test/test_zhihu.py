@@ -13,7 +13,7 @@ import common
 # 测试用自己的设置文件，不碰 app/config.json
 common.CONFIG_FILE = env.data / "config.json"
 def set_cfg(**zhihu_kv):
-    c = json.load(open(APP / "config.json"))
+    c = json.load(open(APP / "config.example.json"))
     c["zhihu"].update(zhihu_kv)
     json.dump(c, open(common.CONFIG_FILE, "w"))
 set_cfg(body_daily=30)

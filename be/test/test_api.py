@@ -89,7 +89,7 @@ import common, items
 items.CACHE_SECONDS = 0
 common.CONFIG_FILE = env.data / "config.json"
 def set_weights(w):
-    c = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "config.json")))
+    c = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "config.example.json")))
     c["zhihu"]["hot_weights"] = w
     json.dump(c, open(common.CONFIG_FILE, "w"))
 rows = {r["id"].split(":")[1]: r for r in conn.execute(

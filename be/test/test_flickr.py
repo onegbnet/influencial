@@ -10,7 +10,7 @@ env = Env()
 ok = env.ok
 import common
 common.CONFIG_FILE = env.data / "config.json"
-config = json.load(open(APP / "config.json"))
+config = json.load(open(APP / "config.example.json"))
 config["flickr"]["user_id"] = "12345678@N00"
 json.dump(config, open(common.CONFIG_FILE, "w"))
 import api, flickr, flickr_details, store
