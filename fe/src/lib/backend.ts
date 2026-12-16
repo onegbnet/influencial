@@ -957,7 +957,7 @@ async function cachedItems<T>(runtime: Runtime, origin: string, apiPath: string,
 
 // 中枢发布的词表（pages/ns.ts）：正本在后端（be/app/vocab.py），几乎不变，照常 10 分钟新鲜期。
 export function oneContext(runtime: Runtime, origin: string): Promise<Fetched<Record<string, unknown>>> {
-  return cachedOne<Record<string, unknown>>(runtime, origin, '/v1/one/context', 'one-context');
+  return cachedOne<Record<string, unknown>>(runtime, origin, '/v1/vocab/context', 'vocab-context');
 }
 
 // 从后端取一个对象（单张照片、单本相册），跟 cachedItems 一样放边缘缓存。后端说没有（404）也缓存下来（存成 JSON 的 null），
