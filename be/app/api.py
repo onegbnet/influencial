@@ -1590,11 +1590,6 @@ def route(conn, parts: list[str], q: dict, site: str) -> dict:
         return {"ready": chat.ready(conn)}
     # 中枢在 https://w3id.org/influencial/ns 发布的词表（前端 pages/ns.ts 取这一份）：只有我们自己定义的那些词，
     # 用的人写成 ["https://www.w3.org/ns/activitystreams", "https://w3id.org/influencial/ns"]。
-    if parts == ["v1", "one", "context"]:
-        # 过渡用：还没重新发布的中枢前端取的是这个地址，给它改名前的写法（前缀 one、命名空间在中枢域名下）。
-        # 中枢发过新构建以后删掉。
-        text = json.dumps(vocab.CONTEXT[1]).replace(vocab.NS, str(cfg("federation", "hub")) + "/ns#").replace("influencial", "one")
-        return {"@context": json.loads(text)}
     if parts == ["v1", "vocab", "context"]:
         return {"@context": vocab.CONTEXT[1]}
     try:
