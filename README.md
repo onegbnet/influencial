@@ -12,7 +12,7 @@
 | `fe/` | 网站前端（Astro，发到 Cloudflare Pages） |
 | `be/` | 抓取和接口（Python，PostgreSQL），测试在 `be/test/` |
 | `mail/` | 收站点邮件、转给 `be/` 的 Worker |
-| `piwigo/plugins/ogn/` | 照片库 Piwigo 上要装的插件 |
+| `piwigo/plugins/influencial/` | 照片库 Piwigo 上要装的插件 |
 | `spec/` | 数据格式 |
 
 ## 配置

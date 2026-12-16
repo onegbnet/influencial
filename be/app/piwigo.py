@@ -31,7 +31,7 @@ ENV_FILE = DATA / "piwigo.env"
 RETRY = 600
 PAGE = 500
 TIMEZONE = ZoneInfo("Asia/Shanghai")
-# 网站的尺寸（简写是 Flickr 的）→ Piwigo 的缩略图档，一档对一档。大小按 Flickr 的设在 Piwigo 里（插件的 ogn.sizes），
+# 网站的尺寸（简写是 Flickr 的）→ Piwigo 的缩略图档，一档对一档。大小按 Flickr 的设在 Piwigo 里（插件的 influencial.sizes），
 # 所以 Piwigo 的档名跟 Flickr 的叫法对不上（它的 large 是 640，Flickr 的 large 是 1024 的 xxlarge）。
 SIZES = {"sq": "square", "t": "thumb", "s": "2small", "n": "xsmall", "w": "small", "m": "medium", "z": "large", "c": "xlarge",
          "l": "xxlarge", "h": "3xlarge", "k": "4xlarge"}
@@ -79,7 +79,7 @@ def _count() -> None:
         for attempt in (1, 2):   # 第二次是会话过期后重新登录
             try:
                 client = client or Client()
-                client("ogn.hit", kind=kind, id=ident)
+                client("influencial.hit", kind=kind, id=ident)
                 break
             except FetchError as e:
                 client = None
@@ -245,7 +245,7 @@ def location_of(named: dict | None, latitude, longitude) -> dict | None:
 
 
 def photo_row(p: dict, details: dict, comments: list[dict]) -> dict:
-    """p 是 ogn.site.photos 的一条；details 是 {"exif", "location"}。"""
+    """p 是 influencial.site.photos 的一条；details 是 {"exif", "location"}。"""
     sizes, paths = {}, {}
     for alias, kind in SIZES.items():
         d = p["sizes"].get(kind)
@@ -348,7 +348,7 @@ def _details(conn, client: Client, ids: list[int]) -> dict[str, dict]:
     """新照片的相机参数和地点名：参数读原图；地点名用以前从 Flickr 抓过的（导入的照片）。"""
     out = {}
     for i in range(0, len(ids), 100):
-        found = client("ogn.site.exif", image_id=ids[i:i + 100])["images"]
+        found = client("influencial.site.exif", image_id=ids[i:i + 100])["images"]
         flickr = [f["flickr_id"] for f in found if f["flickr_id"]]
         places = {r["id"]: r["location"] for r in conn.execute(
             "SELECT id, location FROM flickr_photos WHERE id = ANY(%s) AND location IS NOT NULL", (flickr,)).fetchall()}
@@ -390,12 +390,12 @@ def run(conn) -> int | None:
         client = Client()
         photos, offset = [], 0
         while True:
-            part = client("ogn.site.photos", offset=offset, limit=PAGE)["photos"]
+            part = client("influencial.site.photos", offset=offset, limit=PAGE)["photos"]
             photos += part
             offset += PAGE
             if len(part) < PAGE:
                 break
-        tree = client("ogn.site.albums")
+        tree = client("influencial.site.albums")
         known = {r["id"]: {"exif": r["exif"], "location": r["location"]} for r in conn.execute(
             "SELECT id, exif, location FROM piwigo_photos WHERE raw ? 'details'").fetchall()}
         conn.commit()

@@ -26,7 +26,7 @@ def photo(i, taken, posted, name):
 
 PHOTOS = [photo(1, "2006-04-10 12:58:42", "2006-04-10 20:00:00", "Abraham"), photo(2, "2009-01-28 16:18:18", "2009-01-31 02:00:00", "")]
 PHOTOS[0]["tags"] = ["city", "life"]
-PHOTOS[1].update(license="cc0-1.0", media="video", video="_data/ogn_video/2.mp4", taken_offset="-07:00", latitude="31.500000", longitude="121.000000")
+PHOTOS[1].update(license="cc0-1.0", media="video", video="_data/influencial_video/2.mp4", taken_offset="-07:00", latitude="31.500000", longitude="121.000000")
 
 
 def album(i, name, parent, rank, cover=None):
@@ -76,11 +76,11 @@ class Fake(BaseHTTPRequestHandler):
         method = q["method"][0]
         if method == "pwg.session.login":
             result = True if q["password"][0] == "p" else None
-        elif method == "ogn.site.photos":
+        elif method == "influencial.site.photos":
             result = {"photos": PHOTOS[int(q["offset"][0]):][:int(q["limit"][0])]}
-        elif method == "ogn.site.albums":
+        elif method == "influencial.site.albums":
             result = TREE
-        elif method == "ogn.hit":
+        elif method == "influencial.hit":
             state.setdefault("hits", []).append((q["kind"][0], q["id"][0]))
             result = True
         else:
@@ -168,13 +168,13 @@ for args, why in ((("3", {}), "unknown photo has no image"), (("1", {"size": ["o
     except api.ApiError:
         ok(True, why)
 
-ok(rows["2"]["media"] == "video" and rows["1"]["media"] == "photo" and api.piwigo_video_path(conn, "2") == "_data/ogn_video/2.mp4", "video row")
+ok(rows["2"]["media"] == "video" and rows["1"]["media"] == "photo" and api.piwigo_video_path(conn, "2") == "_data/influencial_video/2.mp4", "video row")
 try:
     api.piwigo_video_path(conn, "1")
     ok(False, "a photo has no video")
 except api.ApiError:
     ok(True, "a photo has no video")
-with piwigo.open_video("_data/ogn_video/2.mp4", "bytes=2-5") as part:
+with piwigo.open_video("_data/influencial_video/2.mp4", "bytes=2-5") as part:
     ok(part.status == 206 and part.read() == b"2345" and part.headers["Content-Range"] == "bytes 2-5/10", "range passed through")
 
 state["broken"] = True
