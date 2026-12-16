@@ -1,0 +1,20 @@
+---
+// 相册卡片：照片页「属于以下相册」和合集页用的是同一张（全站卡片规范：左边日期、右边类型和来源，整张可点）。
+import MetaRow from './MetaRow.astro';
+import { flickrCoverSrc, flickrText, photoSource, type FlickrAlbum } from '../lib/ognb';
+
+interface Props { album: FlickrAlbum }
+
+const { album: a } = Astro.props;
+const t = Astro.locals.t;
+const cover = flickrCoverSrc(a, 'z') ?? flickrCoverSrc(a, 'm');
+const c = a.cover?.z ?? a.cover?.m;
+---
+<a class="album-card" href={`/album/${a.id}`}>
+  <MetaRow date={a.updated_at} source={photoSource(a.id)} type="album" />
+  {cover && c
+    ? <img class="album-cover" src={cover} width={c.width} height={c.height} alt="" loading="lazy" decoding="async">
+    : <span class="album-cover album-cover-blank" aria-hidden="true"></span>}
+  <span class="album-title">{flickrText(a.title)}</span>
+  <span class="album-count">{t('album.photos', { n: a.photo_count })}{a.video_count > 0 && `${t('common.listSep')}${t('album.videos', { n: a.video_count })}`}</span>
+</a>

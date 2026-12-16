@@ -1,0 +1,40 @@
+---
+// 文章页：/{站点}/{文章号}，所有者自己 WordPress（多站点）里已发布的一篇文章，站点是它在多站点里的路径（asahi、journal……）。
+// WordPress 前面有门禁、公众进不去，文章经 ognb 在本站显示；正文 ognb 整理过（链接、图换成本站的地址，本站没有的去掉了）。
+// 只有后台「内容」的「动态」Tab 勾选了的文章才有这一页（所有者定的）。
+// 旧站的地址是 /{站点}/{分类}/{文章号}，也认，301 到 /{站点}/{文章号}。没有这篇（没发布、撤回了、站点没了、没勾选）回 404，
+// ognb 够不着又没有缓存回 503。分类画成页头来源图标左边的图标，分类名在悬停提示里（所有者要的，不另放一行字；站点名已经在上面，提示里不重复）；
+// 标签（有才有）一行在正文上面。页头照内页规矩（日期、来源、标题），只是栏目名「动态」那个位置换成站点名，
+// 链到站点的文章列表（所有者 2026-11-26 要的）；文章取不到时还是「动态」。WordPress 不对外，所以页头不链到数据源。
+import Base from '../../layouts/Base.astro';
+import { wordpressPost } from '../../lib/ognb';
+import '../../styles/article.css';
+const t = Astro.locals.t;
+
+const notFound = () => new Response(`${Astro.locals.t('notFound.article')}\n`, { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const site = Astro.params.site ?? '';
+const segs = (Astro.params.path ?? '').split('/').filter(Boolean);
+const id = segs.at(-1) ?? '';
+if (!/^[a-z0-9-]{1,64}$/.test(site) || !/^\d{1,18}$/.test(id) || segs.length > 2) return notFound();
+const post = await wordpressPost(Astro.locals.runtime, Astro.url.origin, site, id);
+if (post === 'missing') return notFound();
+if (segs.length > 1) return Astro.redirect(`/${site}/${id}`, 301);
+if (post === 'unavailable') Astro.response.status = 503;
+const p = post === 'unavailable' ? null : post;
+const tags = p && p.tags.length ? t('article.tags', { list: p.tags.join(t('common.listSep')) }) : '';
+---
+<Base title={`${p?.title || t('article.fallback')} · ${t('site.name')}`} section="动态" sectionLabel={p?.site_name || undefined} sectionHref={p ? `/${p.site}` : undefined}
+      heading={p?.title || undefined} icon="article"
+      date={p ? p.published_at : undefined} source="wordpress"
+      cover={p?.cover ? { src: `/img/wp/${p.cover.path.split('/').map(encodeURIComponent).join('/')}`, width: p.cover.width, height: p.cover.height } : undefined}
+      categories={p?.categories.map((name) => ({ name }))}>
+  {p && <meta slot="head" property="og:title" content={p.title}>}
+  {!p ? (
+    <p class="article-note">{t('article.unavailable')}</p>
+  ) : (
+    <article>
+      {tags && <p class="article-meta article-meta-top">{tags}</p>}
+      <div class="prose" set:html={p.html} />
+    </article>
+  )}
+</Base>

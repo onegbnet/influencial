@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+# 假的 zhihu-cli：按数据目录里的 fixture.json 回话，并把每次调用记进 calls.log。
+import json, os, sys
+D = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+fx = os.path.join(D, "fixture.json")
+a = sys.argv[1:]
+open(os.path.join(D, "calls.log"), "a").write(" ".join(a) + "\n")
+if a[:1] == ["version"]:
+    print(json.dumps({"ok": True, "version": "0.6.1"})); sys.exit(0)
+f = json.load(open(fx))
+if os.environ.get("ZHIHU_ACCESS_SECRET") == "bad":
+    print(json.dumps({"ok": False, "error": {"source": "cli", "code": "AUTH_INVALID", "message": "Access Secret 无效"}})); sys.exit(3)
+if f.get("list_quota") and a[:2] == ["me", "contents"]:
+    print(json.dumps({"Code": 30001, "Message": "rate limited"})); sys.exit(4)
+if a[:2] == ["me", "contents"]:
+    off = int(a[a.index("--offset") + 1]); lim = int(a[a.index("--limit") + 1])
+    items = f["items"][off:off + lim]
+    end = off + lim >= len(f["items"])
+    print(json.dumps({"Code": 0, "Message": "ok", "Data": {"Items": items, "Paging": {"IsEnd": end, "NextOffset": None if end else off + lim}}})); sys.exit(0)
+if a[:2] == ["me", "content"]:
+    url = a[a.index("--content-url") + 1]
+    n = sum(1 for l in open(os.path.join(D, "calls.log")) if l.startswith("me content "))
+    if f.get("body_quota_after") and n > f["body_quota_after"]:
+        print(json.dumps({"Code": 30002, "Message": "quota"})); sys.exit(4)
+    if url in f.get("unavailable", []):
+        print(json.dumps({"Code": 10001, "Message": "内容不可用"})); sys.exit(2)
+    print(json.dumps({"Code": 0, "Message": "ok", "Data": {"ContentType": "answer", "Url": url, "Title": "t", "Body": "<p>body of " + url + "</p>"}})); sys.exit(0)
+sys.exit(2)

@@ -1,0 +1,35 @@
+/* 后台锁页跟首页、后台风格统一（所有者要的）：ccs lock 模块的默认样式读统一颜色变量，tokens.css 里已经映射成本站的
+   黑白灰；这里只补强调色上的文字颜色，和几处跟本站不一样的形状（ccs 默认带阴影、大圆角、按钮悬停上浮）。
+   构建时跟 tokens.css 一起经 assembleLockPage 的 themeCss 交给 ccs（scripts/lock-page.mjs）。 */
+:root { --lock-on-accent: var(--bg); }
+
+body { font-family: var(--font); }
+
+.lock-card {
+  border-radius: .625rem;
+  box-shadow: none;
+}
+
+.lock-icon {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.lock-card input[type=password] {
+  border-width: 1px;
+  border-radius: .375rem;
+}
+.lock-card input[type=password]:focus { box-shadow: none; }
+
+.lock-card button[type=submit] {
+  border-radius: .375rem;
+  box-shadow: none;
+}
+.lock-card button[type=submit]:hover {
+  box-shadow: none;
+  transform: none;
+  opacity: .85;
+}
+
+/* 出错提示没有颜色可用（--err 就是正文色），加粗区分。 */
+.lock-err { font-weight: 600; }

@@ -1,0 +1,58 @@
+---
+// 合集页：/collection/{id}（Piwigo 里只装相册的上层相册，所有者 2026-12-11 要的）。上级合集列出下级合集，下级合集列出里面的相册；
+// 有上级合集的，底下另有「属于上级合集」一节。页头跟相册页一样。旧的 Flickr 合集号跳到现在的号（lib/redirects.ts）。
+import Base from '../../layouts/Base.astro';
+import AlbumCard from '../../components/AlbumCard.astro';
+import CollectionCard from '../../components/CollectionCard.astro';
+import { piwigoCollectionId } from '../../lib/redirects';
+import { collectionCount, collectionKind, flickrText, piwigoCollection } from '../../lib/ognb';
+import '../../styles/media.css';
+const t = Astro.locals.t;
+
+const id = Astro.params.id ?? '';
+const notFound = () => new Response(`${t('notFound.collection')}\n`, { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+if (!/^\d{1,8}$/.test(id)) {
+  const moved = piwigoCollectionId(id);
+  return moved ? Astro.redirect(`/collection/${moved}`, 302) : notFound();
+}
+const found = await piwigoCollection(Astro.locals.runtime, Astro.url.origin, id);
+if (found === 'missing') return notFound();
+if (found === 'unavailable') Astro.response.status = 503;
+
+const c = found === 'unavailable' ? null : found;
+const title = c ? flickrText(c.title) || t('type.collection') : '';
+const description = c ? flickrText(c.description) : '';
+const kind = c ? collectionKind(c) : 'albumCollection';
+---
+<Base title={`${title || t('type.collection')} · ${t('site.name')}`} section="影像" heading={c ? title : undefined} icon={kind}
+      date={c ? c.updated_at : undefined} source="piwigo" type={kind}>
+  {!c ? (
+    <p class="media-note">{t('collection.unavailable')}</p>
+  ) : (
+    <article class="collection-page">
+      <p class="collection-summary">{collectionCount(c, t)}</p>
+      {description && <p class="media-description">{description}</p>}
+      <div class="album-cards">
+        {c.collections.map((x) => <CollectionCard collection={x} />)}
+        {c.albums.map((a) => <AlbumCard album={a} />)}
+      </div>
+      {c.parents.length > 0 && (
+        <section class="belongs">
+          <div class="block-head"><h2>{t('collection.inUpper')}</h2></div>
+          <div class="album-cards">{c.parents.map((x) => <CollectionCard collection={x} />)}</div>
+        </section>
+      )}
+    </article>
+  )}
+</Base>
+
+<style>
+  .collection-summary {
+    margin: 0 0 1.25rem;
+    font-size: .8125rem;
+    color: var(--muted);
+  }
+  .belongs {
+    margin-top: 2.5rem;
+  }
+</style>

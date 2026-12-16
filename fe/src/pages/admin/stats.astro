@@ -1,0 +1,273 @@
+---
+// 后台的访问统计页，从本机 logflare 的统计页搬来（所有者要的），排法、视图、交互照它，配色换成本站的黑白灰。
+// 数据在 ognb（visits.py），页面经 /admin/api/stats 取；交互都在 public/admin-stats.js（本站 CSP 不放行内联脚本），
+// 它要的初始数据放在下面那个 type="application/json" 的块里（只是数据，浏览器不执行）。
+// 画图库照 logflare 用 jsDelivr 上的 Chart.js（趋势图）和 d3 + topojson（世界地图、页面流转图），锁定版本。
+import Admin from '../../layouts/Admin.astro';
+import { jsdelivrHost } from '../../lib/cdn';
+import { ognbFetch } from '../../lib/ognb';
+import { SKIP_COOKIE } from '../../lib/visit';
+
+// 统计只看后台所在的这个站（预览站、正式站分开记，见 lib/visit.ts）。
+const range = await ognbFetch(Astro.locals.runtime, `/v1/admin/stats?metric=range&selfHost=${encodeURIComponent(Astro.url.hostname)}`)
+  .then((r) => (r?.ok ? (r.json() as Promise<{ minTs: string; maxTs: string }>) : null))
+  .catch(() => null);
+const skipped = Astro.cookies.get(SKIP_COOKIE)?.value === '1';
+
+const config = {
+  minTs: range?.minTs ?? '',
+  maxTs: range?.maxTs ?? '',
+  cdn: jsdelivrHost(Astro.locals.runtime?.cf),
+  worldAtlas: 'npm/world-atlas@2.0.2/countries-110m.json',
+  labels: { visitors: '访客 (UV)', visits: '访问', pageviews: '浏览 (PV)', bounce: '跳出率', duration: '平均停留' },
+  i18n: {
+    device_desktop: '电脑', device_mobile: '手机', device_tablet: '平板',
+    days: ['日', '一', '二', '三', '四', '五', '六'],
+    sessions_title: '会话', sankey_title: '页面流转', timezone: '时区', direct_label: '（直接访问）',
+    no_sessions: '这段时间没有会话', direct_visit: '直接访问', prev_page: '上一页', next_page: '下一页',
+    no_flow: '这段时间没有页面流转', channels: { Direct: '直接访问', Organic: '搜索引擎', Referral: '外链', Internal: '站内' },
+    map_loading: '地图加载中…', map_unavailable: '地图加载不了', unknown: '未知',
+  },
+};
+// 放进 <script type="application/json">：把 < 转义掉，内容里出现 </script> 也截不断这个块。
+const configJson = JSON.stringify(config).replace(/</g, '\\u003c');
+const LIB = `https://${config.cdn}/npm`;
+---
+<Admin title="统计" active="stats" subtabs={[{ label: '访问', href: '/admin/stats', current: true }, { label: '项目展示与点击', href: '/admin/stats-items', current: false }, { label: '站外转发', href: '/admin/stats-forward', current: false }]}>
+  <div class="stats">
+    {!range && <p class="admin-alert admin-alert-strong">连不上 ognb，读不到统计数据。</p>}
+
+    <div id="ac-empty" class="ac-empty" hidden>
+      <p><strong>还没有访问数据。</strong>首页有人打开以后，这里就会有统计。</p>
+    </div>
+
+    <div id="ac-content" hidden>
+      <div class="ac-toolbar">
+        <div class="ac-periods">
+          <button type="button" class="ac-period" data-period="today">今天</button>
+          <button type="button" class="ac-period" data-period="yesterday">昨天</button>
+          <button type="button" class="ac-period" data-period="24h">24 小时</button>
+          <button type="button" class="ac-period active" data-period="7d">7 天</button>
+          <button type="button" class="ac-period" data-period="30d">30 天</button>
+          <button type="button" class="ac-period" data-period="90d">90 天</button>
+          <button type="button" class="ac-period" data-period="custom" id="ac-custom-btn">自定义</button>
+        </div>
+        <label class="ac-check" title="页面脚本被广告拦截挡掉、或者不跑脚本的爬虫，只有服务端记下的那一条；勾上就只算脚本回报过的">
+          <input type="checkbox" id="ac-js-only"> 只算跑了脚本的访问
+        </label>
+      </div>
+      <div id="ac-custom-range" class="ac-row-inline" hidden>
+        <input type="date" id="ac-date-start">
+        <span>–</span>
+        <input type="date" id="ac-date-end">
+        <button type="button" class="ac-period" id="ac-custom-apply">应用</button>
+        <span class="ac-muted">起止选同一天就按小时看</span>
+      </div>
+      <div id="ac-24h-option" class="ac-row-inline" hidden>
+        <label class="ac-check"><input type="checkbox" id="ac-24h-check"> 截至这个时间的前 24 小时</label>
+        <select id="ac-24h-hour" disabled></select>
+        <span id="ac-24h-range" class="ac-muted"></span>
+      </div>
+      <p id="ac-trimmed-hint" class="ac-hint" hidden>查询范围已裁掉没有数据的时段。</p>
+      <p id="ac-period-empty" class="ac-empty" hidden>选的这段时间没有访问。</p>
+
+      <div id="ac-data-content">
+        <div id="ac-metrics" class="ac-metrics"></div>
+        <div class="ac-card ac-chart-card">
+          <div class="ac-chart-switch">
+            <label><input type="radio" name="chart-view" value="chart" checked> 趋势</label>
+            <label><input type="radio" name="chart-view" value="map"> 世界地图</label>
+          </div>
+          <div id="ac-chart-view">
+            <div class="ac-chart-box"><canvas id="ac-chart"></canvas></div>
+            <div id="ac-legend" class="ac-legend"></div>
+          </div>
+          <div id="ac-map-view" hidden>
+            <div id="ac-map" class="ac-map"></div>
+            <p class="ac-muted ac-center">香港、澳门、新加坡这类小地方在地图上可能看不见，完整数据看「地区」面板。</p>
+          </div>
+        </div>
+
+        <div class="ac-grid">
+          <div class="ac-card ac-panel">
+            <div class="ac-title-bar"><h3>页面</h3><div class="ac-mode-toggle" data-panel="pages"><button type="button" class="ac-mode" data-mode="uv">UV</button><button type="button" class="ac-mode active" data-mode="pv">PV</button></div></div>
+            <div class="ac-tabs" id="ac-pages-tabs">
+              <button type="button" class="ac-tab active" data-metric="pages">足迹</button>
+              <button type="button" class="ac-tab" data-metric="entry">入口</button>
+              <button type="button" class="ac-tab" data-metric="exit">出口</button>
+            </div>
+            <div id="ac-pages-sub" class="ac-sub-filter visible">
+              <label><input type="radio" name="pages-sub" value="path" checked> 路径</label>
+              <label><input type="radio" name="pages-sub" value="title"> 标题</label>
+            </div>
+            <div id="ac-pages" class="ac-list"></div>
+          </div>
+          <div class="ac-card ac-panel">
+            <div class="ac-title-bar"><h3>来源</h3><div class="ac-mode-toggle" data-panel="refs"><button type="button" class="ac-mode" data-mode="uv">UV</button><button type="button" class="ac-mode active" data-mode="pv">PV</button></div></div>
+            <div class="ac-tabs" id="ac-refs-tabs">
+              <button type="button" class="ac-tab active" data-metric="domains">域名</button>
+              <button type="button" class="ac-tab" data-metric="channels">渠道</button>
+            </div>
+            <div id="ac-refs" class="ac-list"></div>
+          </div>
+          <div class="ac-card ac-panel">
+            <div class="ac-title-bar"><h3>技术</h3><div class="ac-mode-toggle" data-panel="env"><button type="button" class="ac-mode" data-mode="uv">UV</button><button type="button" class="ac-mode active" data-mode="pv">PV</button></div></div>
+            <div class="ac-tabs" id="ac-env-tabs">
+              <button type="button" class="ac-tab active" data-metric="env_system">系统</button>
+              <button type="button" class="ac-tab" data-metric="devices">设备类型</button>
+            </div>
+            <div id="ac-env-sub" class="ac-sub-filter">
+              <label><input type="radio" name="env-sub" value="systems" checked> 系统</label>
+              <label><input type="radio" name="env-sub" value="browsers"> 浏览器</label>
+              <label><input type="radio" name="env-sub" value="os_browser"> 系统 + 浏览器</label>
+            </div>
+            <div id="ac-env" class="ac-list"></div>
+          </div>
+          <div class="ac-card ac-panel">
+            <div class="ac-title-bar"><h3>地区</h3><div class="ac-mode-toggle" data-panel="geo"><button type="button" class="ac-mode" data-mode="uv">UV</button><button type="button" class="ac-mode active" data-mode="pv">PV</button></div></div>
+            <div class="ac-tabs" id="ac-geo-tabs">
+              <button type="button" class="ac-tab active" data-metric="locations">地区</button>
+              <button type="button" class="ac-tab" data-metric="timezones">时区</button>
+              <button type="button" class="ac-tab" data-metric="languages">语言</button>
+            </div>
+            <div id="ac-geo-sub" class="ac-sub-filter">
+              <label><input type="radio" name="geo-sub" value="cities" checked> 城市</label>
+              <label><input type="radio" name="geo-sub" value="isp"> 运营商</label>
+              <label><input type="radio" name="geo-sub" value="both"> 城市 + 运营商</label>
+            </div>
+            <div id="ac-geo" class="ac-list"></div>
+          </div>
+        </div>
+
+        <div class="ac-card ac-heat-card">
+          <h3>本周热力图</h3>
+          <div id="ac-heatmap"></div>
+        </div>
+      </div>
+
+      <div id="ac-sessions-view" hidden>
+        <button type="button" class="ac-period" id="ac-sessions-back">← 返回</button>
+        <h3 id="ac-sessions-title"></h3>
+        <div id="ac-sessions-list"></div>
+        <div id="ac-sessions-pager" class="ac-pager"></div>
+      </div>
+
+      <div id="ac-sankey-view" hidden>
+        <button type="button" class="ac-period" id="ac-sankey-back">← 返回</button>
+        <div class="ac-card ac-heat-card">
+          <h3>页面流转</h3>
+          <div id="ac-sankey" class="ac-sankey"></div>
+        </div>
+      </div>
+    </div>
+
+    <form method="post" action="/admin/no-stats" class="ac-self">
+      <input type="hidden" name="on" value={skipped ? '0' : '1'}>
+      <span class="ac-muted">{skipped ? '这台设备的访问现在不进统计。' : '这台设备的访问现在会进统计。'}</span>
+      <button type="submit" class="ac-period">{skipped ? '恢复统计这台设备' : '不统计这台设备'}</button>
+    </form>
+  </div>
+
+  <script type="application/json" id="stats-config" is:inline set:html={configJson}></script>
+  <script src={`${LIB}/chart.js@4.4.9/dist/chart.umd.min.js`} defer is:inline></script>
+  <script src={`${LIB}/d3-array@3.2.4/dist/d3-array.min.js`} defer is:inline></script>
+  <script src={`${LIB}/d3-geo@3.1.1/dist/d3-geo.min.js`} defer is:inline></script>
+  <script src={`${LIB}/d3-path@3.1.0/dist/d3-path.min.js`} defer is:inline></script>
+  <script src={`${LIB}/d3-shape@3.2.0/dist/d3-shape.min.js`} defer is:inline></script>
+  <script src={`${LIB}/d3-sankey@0.12.3/dist/d3-sankey.min.js`} defer is:inline></script>
+  <script src={`${LIB}/topojson-client@3.1.0/dist/topojson-client.min.js`} defer is:inline></script>
+  <script src="/admin-stats.js" defer is:inline></script>
+</Admin>
+
+<!-- 统计页的部件大多由 admin-stats.js 动态生成，不带本页的作用域属性，所以样式要 is:global；都挂在 .stats 下。
+     配色只用本站的变量（styles/tokens.css）：涨跌、地图、热力图、流转图都用灰阶深浅，不用红绿蓝。 -->
+<style is:global>
+  .stats [hidden] { display: none !important; }
+  .stats .ac-muted { color: var(--muted); font-size: .8125rem; }
+  .stats .ac-center { text-align: center; }
+  .stats .ac-hint { margin: 0 0 .75rem; padding: .5rem .75rem; background: var(--ink-soft); border-radius: .375rem; font-size: .8125rem; color: var(--muted); }
+  .stats .ac-empty { padding: 2.5rem 1rem; text-align: center; color: var(--muted); }
+  .stats .ac-toolbar { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .stats .ac-periods { display: flex; flex-wrap: wrap; gap: .375rem; }
+  .stats .ac-period {
+    padding: .3rem .75rem; border: 1px solid var(--rule); border-radius: .375rem; background: var(--bg);
+    font: inherit; font-size: .8125rem; color: var(--fg); cursor: pointer;
+  }
+  .stats .ac-period:hover { border-color: var(--ink); }
+  .stats .ac-period.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .stats .ac-check { display: inline-flex; align-items: center; gap: .375rem; font-size: .8125rem; color: var(--muted); cursor: pointer; }
+  .stats .ac-check input, .stats input[type=radio] { accent-color: var(--ink); }
+  .stats .ac-row-inline { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; font-size: .8125rem; }
+  .stats .ac-row-inline input[type=date], .stats .ac-row-inline select {
+    padding: .25rem .5rem; border: 1px solid var(--rule); border-radius: .375rem; background: var(--bg); color: var(--fg); font: inherit; font-size: .8125rem;
+  }
+  .stats .ac-card { border: 1px solid var(--rule); border-radius: .625rem; background: var(--bg); }
+  .stats .ac-card h3 { margin: 0; font-size: 1rem; font-weight: 700; }
+  .stats .ac-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+  .stats .ac-metric { padding: 1rem 1.125rem; border: 1px solid var(--rule); border-radius: .625rem; }
+  .stats .ac-metric.ac-clickable { cursor: pointer; }
+  .stats .ac-metric.ac-clickable:hover { border-color: var(--ink); }
+  .stats .ac-metric-label { font-size: .8125rem; font-weight: 600; color: var(--muted); }
+  .stats .ac-metric-value { margin: .125rem 0; font-size: 1.625rem; font-weight: 700; line-height: 1.3; }
+  .stats .ac-metric-change { display: inline-block; padding: .05rem .4rem; border-radius: .25rem; font-size: .75rem; background: var(--ink-soft); color: var(--muted); }
+  /* 往好的方向变用实心反色块，往坏的方向变用描边，持平不加强调——不靠红绿。 */
+  .stats .ac-change-up { background: var(--ink); color: var(--bg); }
+  .stats .ac-change-down { background: none; color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+  .stats .ac-chart-card { padding: 1rem; margin-bottom: 1rem; }
+  .stats .ac-chart-switch { display: flex; justify-content: flex-end; gap: 1rem; font-size: .8125rem; color: var(--muted); margin-bottom: .5rem; }
+  .stats .ac-chart-switch label { display: inline-flex; gap: .25rem; align-items: center; cursor: pointer; }
+  .stats .ac-chart-box { position: relative; height: 20rem; }
+  .stats .ac-legend { display: flex; gap: 1rem; align-items: center; justify-content: center; margin-top: .75rem; font-size: .8125rem; }
+  .stats .ac-map { position: relative; width: 100%; min-height: 12rem; color: var(--ink); }
+  .stats .ac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+  .stats .ac-panel { display: flex; flex-direction: column; min-height: 26rem; max-height: 34rem; }
+  .stats .ac-title-bar { display: flex; align-items: center; justify-content: space-between; padding: .75rem 1rem .25rem; }
+  .stats .ac-mode-toggle { display: flex; border: 1px solid var(--rule); border-radius: .375rem; overflow: hidden; }
+  .stats .ac-mode { padding: .15rem .6rem; border: 0; background: none; font: inherit; font-size: .75rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .stats .ac-mode.active { background: var(--ink); color: var(--bg); }
+  /* 分隔线画成内阴影、选中的下划线盖在上面，不用负边距压线（否则横向滚动的容器会冒出竖向滚动条）。 */
+  .stats .ac-tabs { display: flex; padding: 0 1rem; box-shadow: inset 0 -1px var(--rule); overflow-x: auto; }
+  .stats .ac-tab {
+    padding: .6rem .75rem; border: 0; border-bottom: 2px solid transparent; background: none;
+    font: inherit; font-size: .8125rem; color: var(--muted); cursor: pointer; white-space: nowrap;
+  }
+  .stats .ac-tab.active { color: var(--fg); font-weight: 600; border-bottom-color: var(--ink); }
+  .stats .ac-sub-filter { display: none; flex-wrap: wrap; gap: .75rem; padding: .5rem 1rem; font-size: .8125rem; color: var(--muted); }
+  .stats .ac-sub-filter.visible { display: flex; }
+  .stats .ac-sub-filter label { display: inline-flex; align-items: center; gap: .25rem; cursor: pointer; white-space: nowrap; }
+  .stats .ac-list { flex: 1; overflow-y: auto; padding: 0 1rem 1rem; }
+  .stats .ac-row { display: flex; align-items: center; padding: .375rem 0; border-bottom: 1px solid var(--rule); font-size: .8125rem; }
+  .stats .ac-row:last-child { border-bottom: 0; }
+  .stats .ac-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stats .ac-value { width: 3.25rem; text-align: right; font-weight: 600; flex: none; }
+  .stats .ac-pct { width: 2.75rem; text-align: right; color: var(--muted); font-size: .75rem; flex: none; }
+  .stats .ac-expandable { cursor: pointer; }
+  .stats .ac-expandable:hover { background: var(--ink-soft); }
+  .stats .ac-arrow { margin-left: .25rem; font-size: .55rem; color: var(--muted); }
+  .stats .ac-sub { margin-left: 1.25rem; border-left: 2px solid var(--ink); }
+  .stats .ac-sub .ac-row { padding-left: .5rem; font-size: .75rem; }
+  .stats .ac-heat-card { padding: 1rem; margin-bottom: 1rem; }
+  .stats .ac-heat-card h3 { margin-bottom: .75rem; }
+  .stats #ac-heatmap { position: relative; max-width: 100%; overflow: hidden; }
+  .stats .ac-hm-grid-h { display: grid; grid-template-columns: 2.25rem repeat(24, 1fr); gap: 2px; font-size: .7rem; }
+  .stats .ac-hm-grid-v { display: grid; grid-template-columns: 2.5rem repeat(7, 1fr); gap: 2px; font-size: .7rem; }
+  .stats .ac-hm-hlabel { text-align: center; color: var(--muted); font-size: .65rem; padding-bottom: 2px; }
+  .stats .ac-hm-dlabel { display: flex; align-items: center; justify-content: flex-end; padding-right: .375rem; color: var(--muted); font-size: .75rem; white-space: nowrap; }
+  .stats .ac-hm-cell { width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border: 1px solid var(--rule); border-radius: 50%; }
+  .stats .ac-hm-cell:hover { border-color: var(--ink); }
+  .stats .ac-hm-dot { border-radius: 50%; background: var(--ink); opacity: .75; }
+  .stats .ac-tip {
+    position: absolute; z-index: 10; pointer-events: none; padding: .3rem .6rem; border-radius: .375rem;
+    background: var(--ink); color: var(--bg); font-size: .75rem; white-space: nowrap;
+  }
+  .stats .ac-session-card { padding: .875rem 1.125rem; margin-bottom: .625rem; border: 1px solid var(--rule); border-radius: .625rem; }
+  .stats .ac-session-meta { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-size: .8125rem; color: var(--muted); }
+  .stats .ac-session-meta strong { color: var(--fg); }
+  .stats .ac-session-trail { margin-top: .5rem; font-size: .8125rem; word-break: break-all; }
+  .stats #ac-sessions-title { margin: 1rem 0; font-size: 1rem; }
+  .stats .ac-pager { display: flex; gap: .5rem; justify-content: center; align-items: center; margin-top: 1rem; font-size: .8125rem; }
+  .stats .ac-sankey { width: 100%; min-height: 20rem; overflow-x: auto; color: var(--ink); }
+  .stats .ac-sankey text { fill: var(--fg); }
+  @media (max-width: 48rem) { .stats .ac-panel { min-height: 0; } }
+  .stats .ac-self { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+</style>

@@ -1,0 +1,113 @@
+---
+// 后台「统计」的「站外转发」（所有者 2026-12-08 定的）：访问和首页展示由 ognb 转发给自托管的 Umami 和 GA4（be/app/forward.py），
+// 这里看发得怎么样、填 GA4 的衡量 ID 和 API secret。预览站、正式站分开：各在各的后台填，各发各的。
+import instance from '../../lib/instance';
+import When from '../../components/When.astro';
+import Admin from '../../layouts/Admin.astro';
+import { adminCheckGa4, adminForward, adminSetGa4, isoTime, type ForwardTarget } from '../../lib/admin';
+
+const runtime = Astro.locals.runtime;
+let error: string | null = null;
+let checked: string[] | string | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  if (action === 'check') {
+    checked = await adminCheckGa4(runtime);
+  } else {
+    const id = action === 'clear' ? '' : String(form.get('measurement_id') ?? '');
+    const secret = action === 'clear' ? '' : String(form.get('api_secret') ?? '');
+    error = await adminSetGa4(runtime, id, secret);
+    if (!error) return Astro.redirect('/admin/stats-forward?saved=1', 303);
+  }
+}
+const data = await adminForward(runtime);
+const saved = Astro.url.searchParams.has('saved');
+
+function state(t: ForwardTarget): string {
+  if (!t.configured) return '没开';
+  if (t.error) return `出错：${t.error}`;
+  return t.at ? '正常' : '刚开启，等第一轮';
+}
+const rows = data ? [
+  { name: 'Umami', t: data.targets.umami },
+  { name: 'GA4', t: data.targets.ga4 },
+] : [];
+const ga4 = data?.targets.ga4;
+---
+<Admin title="统计" active="stats" subtabs={[{ label: '访问', href: '/admin/stats', current: false }, { label: '项目展示与点击', href: '/admin/stats-items', current: false }, { label: '站外转发', href: '/admin/stats-forward', current: true }]}>
+  <h2>站外转发</h2>
+  <p class="admin-hint">
+    这个站的访问和首页展示由 ognb 转发给 Umami 和 Google Analytics，页面上不加它们的脚本，访客 IP 一起发。访问记下几分钟后发（跑了脚本的等停留时长，最多半小时）；
+    只发开启以后的数据，发不出去的重试 72 小时。预览站和正式站分开，各在各的后台设置。
+    {instance.analyticsUrl && <>Umami 在 <a href={instance.analyticsUrl} target="_blank" rel="noopener">{new URL(instance.analyticsUrl).host}</a> 看。</>}
+  </p>
+  {saved && <p class="admin-alert">已保存。</p>}
+  {data === null ? (
+    <p class="admin-alert admin-alert-strong">连不上 ognb，读不到转发状态。</p>
+  ) : (
+    <>
+      {!data.enabled && <p class="admin-alert admin-alert-strong">转发整个关着（ognb 的 config.json 里 analytics.enabled）。</p>}
+      <div class="admin-table forward-status">
+        <table>
+          <thead><tr><th></th>{rows.map((r) => <th>{r.name}</th>)}</tr></thead>
+          <tbody>
+            <tr><td>状态</td>{rows.map((r) => <td>{state(r.t)}</td>)}</tr>
+            <tr><td>开启时间</td>{rows.map((r) => <td><When at={isoTime(r.t.since)} form="minute" /></td>)}</tr>
+            <tr><td>最近发出</td>{rows.map((r) => <td><When at={isoTime(r.t.last_sent_at)} form="minute" /></td>)}</tr>
+            <tr><td>累计发出</td>{rows.map((r) => <td>{r.t.total ?? 0}</td>)}</tr>
+            <tr><td>待发</td>{rows.map((r) => <td>{r.t.pending}</td>)}</tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Google Analytics 4</h2>
+      <p class="admin-hint">
+        在 Google Analytics 的「管理 → 数据流」里选这个站对应的网站数据流（没有就建一个）：衡量 ID 在数据流详情里（G- 开头）；
+        API secret 在同一页的「Measurement Protocol API 密钥」里新建。预览站填测试用的媒体资源，正式站填正式的。
+      </p>
+      <form method="post" class="forward-form">
+        <label>衡量 ID<input type="text" name="measurement_id" required autocomplete="off" spellcheck="false" value={ga4?.measurement_id ?? ''} placeholder="G-XXXXXXXXXX"></label>
+        <label>API secret<input type="password" name="api_secret" autocomplete="off" spellcheck="false" required={!ga4?.measurement_id} placeholder={ga4?.measurement_id ? '已填，留空不改' : '粘贴新建的密钥'}></label>
+        <button type="submit" class="admin-btn" name="action" value="save">保存</button>
+      </form>
+      {error && <p class="admin-alert admin-alert-strong">没存成：{error}</p>}
+      {ga4?.measurement_id && (
+        <>
+          <p class="admin-hint">
+            <When at={isoTime(ga4.set_at)} form="minute" /> 填的。「核对格式」把最近的数据送到 GA4 的校验接口：它只查格式，<strong>不核对 secret</strong>，
+            secret 对不对要到 Google Analytics 的「实时」报告里看有没有数据。
+          </p>
+          <form method="post" class="forward-form">
+            <button type="submit" class="admin-btn" name="action" value="check">核对格式</button>
+            <button type="submit" class="forward-clear" name="action" value="clear">停发并清掉</button>
+          </form>
+        </>
+      )}
+      {typeof checked === 'string' && <p class="admin-alert admin-alert-strong">没核成：{checked}</p>}
+      {Array.isArray(checked) && (checked.length === 0
+        ? <p class="admin-alert">GA4 的校验接口没挑出毛病。</p>
+        : <div class="admin-alert admin-alert-strong">GA4 说：<ul>{checked.map((m) => <li>{m}</li>)}</ul></div>)}
+    </>
+  )}
+</Admin>
+
+<style is:global>
+  .admin .forward-status td:first-child { white-space: nowrap; }
+  .admin .forward-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin: 0 0 1rem; }
+  .admin .forward-form label { display: flex; flex-direction: column; gap: .25rem; flex: 1 1 14rem; max-width: 22rem; font-size: .8125rem; font-weight: 600; }
+  .admin .forward-form input {
+    min-width: 0;
+    padding: .5rem .75rem;
+    border: 1px solid var(--rule);
+    border-radius: .375rem;
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    font-size: .9375rem;
+    font-weight: 400;
+  }
+  .admin .forward-clear { padding: .5rem 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .875rem; cursor: pointer; }
+  .admin .forward-clear:hover,
+  .admin .forward-clear:focus-visible { color: var(--ink); text-decoration: underline; }
+</style>

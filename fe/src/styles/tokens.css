@@ -1,0 +1,61 @@
+/* 全站配色和字体（首页、后台、后台锁页共用这一份）：纯黑白灰，无强调色；深浅两套只是黑白之间的灰阶。
+   首页和后台经 layouts/Base.astro 引入；后台锁页由 scripts/lock-page.mjs 在构建时读进锁页的内联样式。 */
+:root {
+  color-scheme: light dark;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --bg:     #fbfbfa;
+  --fg:     #1a1a18;
+  --muted:  #6b6b66;
+  --rule:   #e4e4e0;
+  /* --ink 是"实心强调块"用的颜色（头像底、语录背景块、视频缩略图……），
+     故意和 --fg 同值——不是另一个色相，就是纯黑（深色模式下纯白），
+     靠这一块"整片同色"本身制造对比，不靠色相。*/
+  --ink:      #1a1a18;
+  --ink-soft: #1a1a180f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:     #131315;
+    --fg:     #ececea;
+    --muted:  #90908b;
+    --rule:   #2b2b2e;
+    --ink:      #ececea;
+    --ink-soft: #ececea1f;
+  }
+}
+/* 手动切换的强制覆盖：接的是 ccs 的 theme 模块，服务端渲染时把 cookie 值
+   写进 <html data-theme>。属性选择器的优先级天然高于上面裸 :root 和
+   媒体查询里的 :root（同样是单个 :root，属性选择器多算一分），
+   所以不需要 !important 就能盖过系统偏好——没设 cookie 时 data-theme
+   是空属性，两条规则都不命中，行为退回纯 prefers-color-scheme。 */
+:root[data-theme="dark"] {
+  /* 原生控件（勾选框、滚动条）也跟着手动选的深浅色，不跟系统。 */
+  color-scheme: dark;
+  --bg:     #131315;
+  --fg:     #ececea;
+  --muted:  #90908b;
+  --rule:   #2b2b2e;
+  --ink:      #ececea;
+  --ink-soft: #ececea1f;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg:     #fbfbfa;
+  --fg:     #1a1a18;
+  --muted:  #6b6b66;
+  --rule:   #e4e4e0;
+  --ink:      #1a1a18;
+  --ink-soft: #1a1a180f;
+}
+
+/* ccs 模块读的统一颜色变量（--surface / --border / --text / --text-muted / --accent / --err，ccs 的共享样式只认这几个名字），
+   映射到上面的配色，深浅模式跟着一起变。右侧浮动菜单（edge-menu）和后台锁页（ccs lock）都靠它们换成本站的颜色。
+   全站没有强调色，出错提示也用正文色（--err），靠字重区分。 */
+:root {
+  --surface:    var(--bg);
+  --border:     var(--rule);
+  --text:       var(--fg);
+  --text-muted: var(--muted);
+  --accent:     var(--ink);
+  --err:        var(--fg);
+}

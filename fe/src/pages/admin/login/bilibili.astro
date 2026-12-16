@@ -1,0 +1,47 @@
+---
+// B站扫码登录：打开这一页就向抓取进程要一个登录二维码（经 ognb 转话，见 lib/admin.ts），页面画出来给所有者用手机 App 扫；
+// public/admin-login.js 每两秒经 /admin/api/login-bilibili/<id> 问一次进展，成了就回仪表盘。登录状态由抓取进程存、续期。
+// 二维码用 jsDelivr 上锁定版本的 qrcode-generator 在浏览器里画（第三方库不打包进来，大陆走镜像，见 lib/cdn.ts）。
+import Admin from '../../../layouts/Admin.astro';
+import { adminBiliLoginStart } from '../../../lib/admin';
+import { jsdelivrHost } from '../../../lib/cdn';
+
+const login = await adminBiliLoginStart(Astro.locals.runtime);
+const lib = `https://${jsdelivrHost(Astro.locals.runtime?.cf)}/npm/qrcode-generator@2.0.4/dist/qrcode.js`;
+---
+<Admin title="扫码登录 B站" active="dashboard">
+  <p class="admin-hint">用手机上的哔哩哔哩 App「扫一扫」扫下面的二维码，在 App 里确认登录。二维码三分钟内有效。</p>
+  {typeof login === 'string' ? (
+    <>
+      <p class="admin-alert admin-alert-strong">要不到二维码：{login}</p>
+      <p><a href="/admin/login/bilibili">再试一次</a> · <a href="/admin#bilibili-cookie">回仪表盘</a></p>
+    </>
+  ) : (
+    <>
+    <div class="qr-login" id="qr-login" data-id={login.id} data-url={login.url}>
+      <div class="qr-box" id="qr-box" aria-label="B站登录二维码"></div>
+      <p class="qr-state" id="qr-state" aria-live="polite">等你扫码…</p>
+      <p class="qr-again" id="qr-again" hidden><a href="/admin/login/bilibili">换一个二维码</a></p>
+      <noscript><p class="admin-alert admin-alert-strong">这一页要开着 JavaScript 才能画出二维码。</p></noscript>
+      <p><a href="/admin#bilibili-cookie">回仪表盘</a></p>
+    </div>
+    <script src={lib} defer is:inline></script>
+    <script src="/admin-login.js" defer is:inline></script>
+    </>
+  )}
+</Admin>
+
+<style>
+  .qr-box {
+    width: 15rem;
+    max-width: 100%;
+    aspect-ratio: 1;
+    padding: .75rem;
+    border: 1px solid var(--rule);
+    border-radius: .625rem;
+    /* 二维码要白底黑块才扫得出来，深色模式也一样。 */
+    background: #fff;
+  }
+  .qr-box :global(svg) { display: block; width: 100%; height: 100%; }
+  .qr-state { margin: 1rem 0 .5rem; font-weight: 600; }
+</style>

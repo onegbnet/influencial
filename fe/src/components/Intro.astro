@@ -1,0 +1,154 @@
+---
+// 开场那一行（所有者定的，首页和内页处处一样）：左边站点 logo；右边上面是日期和来源（MetaRow，全站卡片那一行），
+// 下面一段文字，第一行后面垫一个放大的浅灰图标。首页「思想」栏放语录，图标是引号（是语录这件事用样式表示，不用文字引号）；
+// 照片页、相册页、视频页、文章页和维基条目页放这一页的标题（页面的 <h1>），图标换成照片、相册、视频、文稿。这一行上面的栏目名（.block-head）在首页、内页也是同一个位置。
+// logo 是 838×838、四角透明的高分辨率版本，用哪个文件由实例配置定（lib/brand.ts），
+// 本身就是排好版的方形定版，原样整张显示，不裁不加圆角；它是彩色的（所有者要的），不受"黑白灰"约束。
+import instance from '../lib/instance';
+import { brandUrl } from '../lib/brand';
+import Icon from './Icon.astro';
+import MetaRow from './MetaRow.astro';
+import type { IconName } from '../lib/icons';
+import type { DoubanReviewKind, MediaKind, ZhihuType } from '../lib/ognb';
+import type { Source } from '../lib/sources';
+
+interface Props {
+  icon: 'quote' | 'photo' | 'album' | 'albumCollection' | 'upperCollection' | 'video' | 'article' | 'hub';
+  // 右边上面那一行的日期和来源（和来源前面标的内容类型），不给日期就不放这一行。
+  date?: string;
+  source?: Source;
+  type?: ZhihuType | DoubanReviewKind | MediaKind;
+  categories?: { name: string; tip?: string }[];
+  // 铺在这一块后面的背景图（文章页是 WordPress 的特色图片，经 /img/wp/…），淡淡地透出来、四边渐隐，不抢文字。不给就没有背景。
+  cover?: { src: string; width: number; height: number };
+  // 这一页的标题，放成 <h1>（内页用）；首页的语录从默认插槽放进来。
+  heading?: string;
+  // 右边整块链到哪（首页的语录链到出处；照片页、相册页、视频页链到数据源上的这一页，所有者定的）；不给就不是链接。
+  href?: string;
+  // 悬停时提示点了去哪（「在 Flickr 上查看」），页面上不另放这句。
+  hrefTitle?: string;
+  // logo 链到哪：内页链回首页，首页链到自己（点了重新加载，所有卡片重新随机挑，所有者 2026-11-24 要的）；不给就只是图。
+  logoHref?: string;
+  // logo 链接的悬停提示和读屏文字，不给就是「回首页」。
+  logoTitle?: string;
+  // 点了就地换一批、不整页刷新（首页用，public/home-refresh.js 认 data-refresh）；脚本不可用时还是普通链接。
+  logoRefresh?: boolean;
+}
+
+const { icon, date, source, type, categories, cover, heading, href, hrefTitle, logoHref, logoRefresh } = Astro.props;
+const t = Astro.locals.t;
+const logoTitle = Astro.props.logoTitle ?? t('common.backHome');
+const Body = href ? 'a' : 'div';
+const hasText = !!heading || Astro.slots.has('default');
+// 实心图形，垫在文字后面用浅灰色画（跟引号一样），不用线条图标。
+const MARK: Record<Props['icon'], IconName> = {
+  quote: 'fill:quotes-fill',
+  photo: 'fill:image-fill',
+  album: 'fill:images-fill',
+  albumCollection: 'mdi:folder-image',
+  upperCollection: 'mdi:folder-multiple-image',
+  video: 'fill:monitor-play-fill',
+  article: 'fill:file-text-fill',
+  hub: 'fill:share-network-fill',
+};
+---
+<div class={cover ? 'intro has-cover' : 'intro'}>
+  {cover && <img class="intro-cover" src={cover.src} width={cover.width} height={cover.height} alt="" decoding="async" fetchpriority="low">}
+  {logoHref
+    ? <a class="intro-logo" href={logoHref} title={logoTitle} aria-label={logoTitle} data-refresh={logoRefresh ? "" : undefined}><img class="logo" src={brandUrl(Astro.locals.runtime?.cf, 'logo')} width="838" height="838" alt=""></a>
+    : <img class="logo" src={brandUrl(Astro.locals.runtime?.cf, 'logo')} width="838" height="838" alt={`${t('site.name')} · ${instance.person}`}>}
+  {(date || hasText) && (
+    <Body class="intro-body" href={href} title={href ? hrefTitle : undefined}>
+      {date && source && <MetaRow date={date} source={source} type={type} categories={categories} />}
+      {hasText && (
+        <div class="intro-text">
+          <Icon name={MARK[icon]} class={`intro-mark mark-${icon}`} />
+          {heading ? <h1>{heading}</h1> : <slot />}
+        </div>
+      )}
+    </Body>
+  )}
+</div>
+
+<style>
+  .intro {
+    display: flex;
+    gap: 1.25rem;
+    align-items: flex-start;
+  }
+  /* 背景图：铺满这一块并向四周多出一点，用椭圆形的渐隐蒙版把边缘化进页面底色；整体压得很淡（深色模式更淡），文字照常读。 */
+  .has-cover {
+    position: relative;
+    isolation: isolate;
+  }
+  .intro-cover {
+    position: absolute;
+    inset: -1.5rem -1rem;
+    z-index: -1;
+    width: calc(100% + 2rem);
+    height: calc(100% + 3rem);
+    object-fit: cover;
+    opacity: .22;
+    pointer-events: none;
+    -webkit-mask-image: radial-gradient(ellipse closest-side at center, #000 40%, transparent 100%);
+    mask-image: radial-gradient(ellipse closest-side at center, #000 40%, transparent 100%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .intro-cover { opacity: .16; }
+  }
+  :root[data-theme="dark"] .intro-cover { opacity: .16; }
+  .intro-logo {
+    flex: none;
+    display: block;
+    line-height: 0;
+  }
+  /* 尺寸是全站共用的 --logo-size（layouts/Base.astro），首页、内页、跳转页一样大。 */
+  .logo {
+    flex: none;
+    display: block;
+    width: var(--logo-size);
+    height: var(--logo-size);
+  }
+  /* 右边整块：首页的语录跟卡片一样整块可点（点进出处），顶行日期在左、来源在右，悬停时正文变深。 */
+  .intro-body {
+    flex: 1;
+    min-width: 0;
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+  /* 文字分量要轻，不带背景色块；放大的浅灰图标垫在第一行后面，文字缩进一点让它从左上角露出来。 */
+  .intro-text {
+    position: relative;
+    isolation: isolate;
+    padding-top: .5rem;
+    padding-inline-start: 1.5rem;
+  }
+  /* 图标库里的引号是收尾那种，倒过来才是开引号。 */
+  .intro-text :global(.icon.mark-quote) { rotate: 180deg; }
+  .intro-text :global(.icon.intro-mark) {
+    position: absolute;
+    top: -.25rem;
+    inset-inline-start: -.375rem;
+    z-index: -1;
+    width: 3.5rem;
+    height: 3.5rem;
+    color: var(--rule);
+  }
+  .intro-text :global(blockquote) { margin: 0; }
+  /* 知乎摘录可以跨几段，段与段之间留半行。 */
+  .intro-text :global(p + p) { margin-top: .5em; }
+  .intro-text :global(p),
+  .intro-text :global(h1) {
+    margin: 0;
+    color: var(--fg);
+    font-size: 1.1875rem;
+    font-weight: 500;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  a.intro-body:hover .intro-text :global(p),
+  a.intro-body:hover .intro-text :global(h1),
+  a.intro-body:focus-visible .intro-text :global(p),
+  a.intro-body:focus-visible .intro-text :global(h1) { color: var(--ink); }
+</style>

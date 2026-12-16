@@ -1,0 +1,70 @@
+---
+import instance from '../../lib/instance';
+import { SECTION_KEY } from '../../lib/sections';
+import { brandUrl } from '../../lib/brand';
+import Base from '../../layouts/Base.astro';
+import { resolveTo, zhihuAnswerOf, workSiteId } from '../../lib/to';
+import { zhihuThoughts, doubanWorks } from '../../lib/ognb';
+const t = Astro.locals.t;
+
+// 跳转页：/to/… 按 lib/to.ts 的对照表查出去处，对不上的回 404。
+// 例外是 /to/work/{条目号}：作品专站的地址是所有者在后台填的、存在 ognb 里，这里问 ognb 要（只认那部作品现在填着的地址，没填的 404）。
+// 停 DELAY_MS 毫秒自动跳（所有者定的半秒），由 public/to-redirect.js 做：meta refresh 只认整秒，停不了半秒。
+// 关了 JS 的浏览器退回 <noscript> 里的 meta refresh，向上取整到秒。链接留给不想等的人点。
+// 对照表里标了 direct 的不出这张页面：服务端直接 302 过去，这次点击照样记进访问统计（middleware.ts）。
+const DELAY_MS = 500;
+const workId = workSiteId(Astro.url.pathname);
+const site = workId ? (await doubanWorks(Astro.locals.runtime, Astro.url.origin)).find((w) => w.id === workId)?.showcase.link : undefined;
+const to = workId ? (site && /^https?:\/\//i.test(site) ? { target: site, section: '作品' as const, direct: false } : null) : resolveTo(Astro.url.pathname);
+if (!to) return new Response(`${t('notFound.redirect')}\n`, { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+if (to.direct) {
+  Astro.locals.countRedirect = true;
+  return new Response(null, { status: 302, headers: { Location: to.target, 'Cache-Control': 'no-store' } });
+}
+// 知乎回答选进了思想就不在动态栏放：首页两栏点的是同一个地址，栏目按它现在在哪一栏算（思想的摘录池边缘缓存着，跟首页同一份）。
+const answer = zhihuAnswerOf(Astro.url.pathname);
+const section = answer && (await zhihuThoughts(Astro.locals.runtime, Astro.url.origin)).some((t) => t.answer === answer) ? '思想' : to.section;
+---
+<Base title={`${t('to.title', { section: t(SECTION_KEY[section]) })} · ${t('site.name')}`} bare>
+  <noscript slot="head"><meta http-equiv="refresh" content={`${Math.ceil(DELAY_MS / 1000)};url=${to.target}`}></noscript>
+  <meta slot="head" name="robots" content="noindex">
+  <main class="going" data-delay={DELAY_MS}>
+    <img class="going-logo" src={brandUrl(Astro.locals.runtime?.cf, 'logo')} width="838" height="838" alt={`${t('site.name')} · ${instance.person}`}>
+    <p class="going-text">{t('to.going')}<a href={to.target}>{t(SECTION_KEY[section])}</a></p>
+  </main>
+  <script type="module" src="/to-redirect.js" defer></script>
+</Base>
+
+<style>
+  /* 整页上下左右居中：logo 在上，一行字在下。 */
+  .going {
+    max-width: none;
+    min-height: 100vh;
+    min-height: 100svh;
+    margin: 0;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.25rem;
+  }
+  .going-logo {
+    display: block;
+    width: var(--logo-size);
+    height: var(--logo-size);
+  }
+  .going-text {
+    margin: 0;
+    color: var(--muted);
+  }
+  .going-text a {
+    color: var(--fg);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: .25em;
+  }
+  .going-text a:hover,
+  .going-text a:focus-visible { color: var(--ink); }
+</style>

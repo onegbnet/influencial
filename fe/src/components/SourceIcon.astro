@@ -1,0 +1,29 @@
+---
+// 卡片上的来源平台图标。悬停或键盘聚焦卡片时换成平台品牌色——这是页面黑白灰之外有意留的一处颜色。
+import Icon from './Icon.astro';
+import { SOURCES, type Source } from '../lib/sources';
+
+interface Props {
+  source: Source;
+}
+
+const { source } = Astro.props;
+const s = SOURCES[source];
+const t = Astro.locals.t;
+// 中文平台的名字按界面语言写，别的平台名各语言一样。
+const name = ['zhihu', 'weibo', 'douban', 'wechat', 'bilibili', 'mediawiki'].includes(source) ? t(`source.${source}`) : s.label;
+---
+<Icon name={s.icon} class="source-icon" label={t('source.from', { name })} style={`--brand: ${s.color}`} />
+
+<style>
+  :global(.icon.source-icon) {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--muted);
+    transition: color .15s ease;
+  }
+  :global(a:hover .icon.source-icon),
+  :global(a:focus-visible .icon.source-icon) {
+    color: var(--brand);
+  }
+</style>

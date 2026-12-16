@@ -1,0 +1,312 @@
+---
+import instance from '../lib/instance';
+import { dirOf, langSelect } from '../i18n/index';
+import { brandUrl } from '../lib/brand';
+import Icon from '../components/Icon.astro';
+import ccsPin from '../../ccs-pin.json';
+// ccs 模块的样式表在构建时从平级的 ccs 目录打进本站的 CSS（跟 prefs.mjs 同一条本地引用的路，见 README「ccs 依赖」）：
+// 横滑行的样式参与首屏排版，不能等 jsDelivr——它在大陆时好时坏，首页又要照顾大陆访客。
+import '../../../../ccs/scroll-row/style.css';
+import '../../../../ccs/edge-menu/style.css';
+import '../styles/tokens.css';
+import Chat from '../components/Chat.astro';
+import Intro from '../components/Intro.astro';
+import ThemeIcon from '../components/ThemeIcon.astro';
+import { jsdelivrHost } from '../lib/cdn';
+import { SECTION_KEY, SECTION_LINK } from '../lib/sections';
+import { chatReady, type MediaKind } from '../lib/ognb';
+import type { Source } from '../lib/sources';
+import type { Section } from '../lib/to';
+
+// 共享的 <head> 与基础样式。纯黑白灰，无强调色；层次靠字重、间距、对比度区分，
+// 深浅两套模式也只是黑白之间的灰阶，不切换到任何彩色。
+interface Props {
+  title?: string;
+  // 只要共用的 <head> 和配色，不要右侧浮动菜单、<main> 栏和卡片行脚本。给跳转页（pages/to/[...path].astro，只停半秒）
+  // 和后台（layouts/Admin.astro，有自己的侧边栏和明暗切换）用。
+  bare?: boolean;
+  // 这一页所属的栏目。给了就在正文最上面放一块，跟首页「思想」栏的开场那一行同一个样子、同一个位置（所有者定的）：
+  // 上面是栏目名（链不链到栏目页见 lib/sections.ts 的 SECTION_LINK），下面左边站点 logo（链回首页），右边日期和来源、这一页的标题（components/Intro.astro）。首页不给。
+  section?: Section;
+  // 栏目名那个位置改放别的名字、链到别处：WordPress 的文章页放站点名，链到站点的文章列表（所有者 2026-11-26 要的）。
+  sectionLabel?: string;
+  sectionHref?: string;
+  // 这一页自己的标题（照片名、相册名），放在首页语录那个位置当 <h1>；不给就拿栏目名当 <h1>（栏目页本身）。
+  heading?: string;
+  // 标题上面那一行的日期和来源（照片页、相册页给），来源前面标内容类型。
+  date?: string;
+  source?: Source;
+  categories?: { name: string; tip?: string }[];
+  // 页头这一块的背景图（文章页的特色图片），见 components/Intro.astro。
+  cover?: { src: string; width: number; height: number };
+  type?: MediaKind;
+  // 垫在标题第一行后面的图标（首页语录那里是引号）。
+  icon?: 'photo' | 'album' | 'albumCollection' | 'upperCollection' | 'video' | 'article';
+  // 日期、来源、标题这一块链到数据源上的这一页（所有者定的，跟首页语录链到出处一样整块可点），hrefTitle 是悬停提示；
+  // 大陆访客打不开的数据源（Flickr、YouTube）不给。
+  href?: string;
+  hrefTitle?: string;
+}
+const { t, lang } = Astro.locals;
+const rtl = dirOf(lang) === 'rtl';
+const { title = instance.domain, bare = false, section, heading, date, source, categories, cover, type, icon = 'photo', href, hrefTitle } = Astro.props;
+const sectionName = Astro.props.sectionLabel || (section && t(SECTION_KEY[section]));
+// 当前页就是栏目页本身、或者这个栏目名不放链接时，栏目名只是文字。
+const sectionHref = Astro.props.sectionLabel ? Astro.props.sectionHref : section ? SECTION_LINK[section] : undefined;
+const onSectionPage = sectionHref === Astro.url.pathname;
+// 页脚"站名 @年份"要用真实的当前年份，不是写死的数字：页面是服务端每次请求现算的（SSR），
+// 这里取一次 new Date() 就是"这次请求发生时"的年份，不需要客户端 JS。
+const year = new Date().getFullYear();
+
+// ccs 模块的脚本从 jsDelivr 按 ccs-pin.json 锁定的 commit 加载，不浮动到 ccs 的 HEAD（见 README「ccs 依赖」）；大陆访客走镜像
+// （lib/cdn.ts）。都是 defer，加载不到页面照常显示，只少了交互。文件名是发布出来的压缩产物 client.min.js，不是 ccs 里的源文件名。
+const CCS = `https://${jsdelivrHost(Astro.locals.runtime?.cf)}/gh/onegbnet/ccs@${ccsPin.ccs}`;
+
+// 深浅色手动切换：接的是 ccs 的 theme 模块（Astro.cookies 是 Astro 自带的
+// 原生 cookie API，读这一半用不着 ccs 的 getCookie，那是给裸 Workers 代码用的；
+// 真正用上 ccs 代码的是 /api/prefs 那个接口，见 src/pages/api/prefs.js）。
+// 这里在服务端渲染时就把 cookie 读出来、直接写进 <html data-theme>，
+// 首屏出来就是对的颜色，不会有"先出默认色、等 JS 跑完才纠正"那一下闪烁。
+const themeCookie = Astro.cookies.get('theme')?.value;
+const theme = themeCookie === 'dark' || themeCookie === 'light' ? themeCookie : undefined;
+// 对话框（components/Chat.astro）：站内页面都有，跳转页和后台不放；ognb 说机器人不能用（没填令牌、没绑定、停了）就不放，联系那一项发邮件。
+// 联邦中枢（lib/hub.ts）的页面：没有网站的页脚（建站手记、社交）和联系那一项（对话框、邮件）。
+const hub = !!Astro.locals.hub;
+const chatOn = !bare && !hub && (await chatReady(Astro.locals.runtime, Astro.url.origin));
+---
+<!doctype html>
+<html lang={lang} dir={dirOf(lang)} data-theme={theme}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content={hub ? `${instance.hub.name} · ${t('hub.title')}` : t('site.description')}>
+<meta name="color-scheme" content="light dark">
+<!-- favicon/apple-touch-icon 是从 logo.png（838×838）生成的缩放版本，不是
+     原图直接扔给浏览器。缩到 32×16 这个尺寸弧形字和人像细节会认不出来，
+     只剩一个有辨识度的暖色小色块——复杂 logo 缩到 favicon 尺寸的正常代价。 -->
+<link rel="icon" type="image/png" href={brandUrl(Astro.locals.runtime?.cf, 'favicon')}>
+<link rel="apple-touch-icon" href={brandUrl(Astro.locals.runtime?.cf, 'appleTouchIcon')}>
+<slot name="head" />
+<style is:global>
+  /* is:global 是必须的，不是随手加的：这个文件里 .block-head /
+     footer 这些规则是给 <slot /> 里塞进来的内容用的，而那些标签是各个页面（index.astro 等）
+     自己渲染出来的，带的是那个页面自己的 Astro scope 属性，不是 Base.astro 的。
+     不加 is:global 的话，这些规则编译出来会要求元素同时带 Base 的 scope 属性，
+     而实际元素上没有，选择器永远匹配不上。症状很隐蔽：直接写在 body/main 上的规则照样生效
+     （body/main 是 Base.astro 自己的标签），只有 .block-head、footer 这类给页面内容的排版悄悄不生效，不报错。 */
+  /* 配色和字体变量、ccs 模块读的那几个统一颜色变量，都在 styles/tokens.css（首页、后台、后台锁页共用）。 */
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    line-height: 1.7;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+
+  main {
+    max-width: 38rem;
+    margin: 0 auto;
+    padding: 3.5rem 1.25rem 4rem;
+  }
+
+  /* 从右往左的语言整页镜像、一律靠右。内容是原文，每段（和卡片里的每一行）按自己的文字定方向，标点和英文才不会跑位；
+     代码块照旧从左往右。新加放原文的元素，不是下面这些标签的话把它的类名加进来。 */
+  html[dir="rtl"] main { text-align: right; }
+  html[dir="rtl"] main :is(p, h1, h2, h3, h4, h5, h6, li, td, th, figcaption, blockquote, .prose div,
+    .post-title, .post-subject, .photo-caption, .book-title, .featured-title, .featured-subtitle, .featured-intro,
+    .featured-caption, .project-name, .commit-msg, .album-title, .video-list-title, .post-list-title) { unicode-bidi: plaintext; }
+  html[dir="rtl"] .prose pre { direction: ltr; text-align: left; }
+
+  /* 页面标题视觉隐藏（.sr-only）：页面上看不见（logo+语录已经承担了视觉门面），
+     但结构、屏幕阅读器、搜索引擎那边仍有一个真实的 <h1>。 */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* 站点 logo 的尺寸，首页和内页开场那一行（components/Intro.astro）、跳转页共用这一个（所有者定的：同一样东西在各页面上一样大）。
+     用 clamp() 而不是固定值：所有者要"更大，但手机上别太大，最好自适应"——窄屏（iPhone 一类，390px 上下）
+     落在下限 5.5rem 附近；上限 8rem 顶住宽屏，中间靠 20vw 平滑过渡，不是在某个断点上生硬跳一下。 */
+  :root { --logo-size: clamp(5.5rem, 20vw, 8rem); }
+
+  /* 横滑卡片行是 ccs 的 scroll-row（原生横滑、悬停才出的左右箭头、溢出判断都在那里）。
+     左右各伸出正文的边距，手机上能贴边滑，第一张卡片仍跟栏目标题左对齐。 */
+  .scroll-row { --scroll-row-bleed: 1.25rem; }
+
+  /* 栏目：语录/照片/视频/博客共用的外壳 */
+  .block { margin-bottom: 3rem; }
+  .block:last-of-type { margin-bottom: 3.5rem; }
+  .block-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  /* 块标题（首页每栏的标题、内页里一块内容的标题）和内页顶上的栏目名共用这一套字样（所有者定的：同一样东西在各页面上一样大）。 */
+  .block-head h2,
+  .block-head .site-section {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--fg);
+  }
+  /* 栏目标题右边的「全部 →」（栏目名本身是链接时不算）。 */
+  .block-head a:not(.site-section) {
+    font-size: .875rem;
+    font-weight: 500;
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+  }
+  .block-head a:not(.site-section):hover,
+  .block-head a:not(.site-section):focus-visible { color: var(--ink); border-color: var(--ink); }
+
+  /* 页脚：左边一排图标链接（社交占位），右边站点名 + 年份。
+     图标是链接本体，所以链接样式按图标写，没有下划线。 */
+  footer {
+    margin-top: 3.5rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: .875rem;
+    color: var(--muted);
+  }
+  .footer-links {
+    display: flex;
+    align-items: center;
+    gap: 1.125rem;
+  }
+  .footer-links a {
+    display: flex;
+    color: var(--muted);
+  }
+  .footer-links a:hover, .footer-links a:focus-visible { color: var(--ink); }
+  .footer-brand { color: var(--muted); }
+  .footer-brand a { color: inherit; text-decoration: none; }
+  .footer-brand a:hover, .footer-brand a:focus-visible { color: var(--ink); }
+
+  @media (max-width: 30rem) {
+    main { padding: 2.5rem 1.25rem 3rem; }
+  }
+
+  /* 内页顶上那块：栏目名放在首页「思想」那个位置（.block-head 里，字样同首页每栏的标题），链到栏目页；
+     这一块跟首页一栏一样，下面隔一栏的距离才是正文。 */
+  .block.page-intro { margin-bottom: 3rem; }
+  .site-section { text-decoration: none; }
+  a.site-section:hover,
+  a.site-section:focus-visible {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: .25em;
+  }
+  /* 右侧浮动菜单的位置、外观、收成把手都在 ccs 的 edge-menu 里。 */
+  /* 语言那一项：看到的是圆钮上的图标，点到的是盖在上面、全透明的原生选择框。 */
+  .lang-item select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+  .lang-item:focus-within { border-color: var(--ink); }
+  /* 联系那一项带着两个图标：脚本接上对话框（加了 role="button"）才显示对话的，否则是邮件的。 */
+  .contact-item:not([role="button"]) .contact-chat,
+  .contact-item[role="button"] .contact-mail { display: none; }
+</style>
+</head>
+<body>
+  {bare ? <slot /> : (
+    <main>
+      {section && (
+        <section class="block page-intro">
+          <div class="block-head">
+            {!heading ? <h1 class="site-section">{sectionName}</h1>
+              : onSectionPage || !sectionHref ? <span class="site-section">{sectionName}</span>
+              : <a class="site-section" href={sectionHref}>{sectionName}</a>}
+          </div>
+          <Intro icon={icon} date={date} source={source} type={type} categories={categories} cover={cover} heading={heading} href={href} hrefTitle={hrefTitle} logoHref="/" />
+        </section>
+      )}
+      <slot />
+      <!-- 页脚：首页、栏目页、照片页、相册页都是同一份（所有者定的：站内页面统一有页脚和右侧浮动菜单）。 -->
+      {!hub && <footer>
+        <div class="footer-links">
+          <!-- 下面两个是示意占位——具体接哪些社交平台、链到哪个账号，
+               还没定，先用通用图形（不冒充某个品牌的 logo，怕画走样认不出来），
+               href 也先写 "#"。平台定了之后把图标和链接一起换掉，链接照样用 lib/to.ts 的 toLink 拼。 -->
+          <a href="#" aria-label={t('footer.social', { n: 1 })}>
+            <Icon name="lucide:share-2" size={20} />
+          </a>
+          <a href="#" aria-label={t('footer.social', { n: 2 })}>
+            <Icon name="lucide:globe" size={20} />
+          </a>
+        </div>
+        <!-- 「建站手记」：所有者 WordPress 里讲这个站怎么建、怎么改的那个站点，放在页脚（所有者定的），链到它的文章列表。 -->
+        <span class="footer-brand">{instance.journalPath && <><a href={instance.journalPath}>{t('footer.journal')}</a> · </>}<a href="/">{t('site.name')}</a> @{year}</span>
+      </footer>}
+    </main>
+  )}
+  <!-- 右侧浮动菜单（ccs 的 edge-menu）：贴在右边缘、垂直居中，不占正文高度；一段时间没操作缩成把手，
+       点开沿左侧半圆弹出「回到顶部」、联系、界面语言和明暗切换。
+       - 联系只占一项（所有者定的）：对话框能用时开合对话框（components/Chat.astro、public/chat.js），否则发邮件。
+         标记本身是邮件链接，public/chat.js 跑起来才换成「对话」，所以脚本加载不到时也还能联系。
+       - 明暗切换是 ccs 的 theme 模块：id="themeToggle" 是它认的钩子；它不读写浏览器存储，点击后 POST 到
+         /api/prefs（本地 import 的 ccs/mjs/runtime/prefs.mjs，烤进 Worker）写 cookie，下次请求时上面在服务端
+         读 cookie、直接写进 <html data-theme>，首屏就是对的颜色。 -->
+  {!bare && (
+    <details class="edge-menu" data-layout="arc" data-side={rtl ? 'left' : undefined}>
+      <summary title={t('menu.menu')} aria-label={t('menu.menu')}>
+        <Icon name="lucide:ellipsis" class="edge-menu-when-closed" />
+        <Icon name="lucide:x" class="edge-menu-when-open" />
+      </summary>
+      <div class="edge-menu-items">
+        <a class="edge-menu-item" href="#" data-edge-menu-top title={t('menu.top')} aria-label={t('menu.top')}>
+          <Icon name="lucide:arrow-up" />
+        </a>
+        {!hub && <a class="edge-menu-item contact-item" href={`mailto:${instance.email}`} data-chat-open={chatOn ? '' : undefined} data-edge-menu-close aria-label={t('menu.mail')} title={t('menu.mail')}>
+          <Icon name="lucide:mail" class="contact-mail" />
+          {chatOn && <Icon name="lucide:message-circle" class="contact-chat" />}
+        </a>}
+        <label class="edge-menu-item lang-item" hidden title={t('menu.language')}>
+          <Icon name="lucide:languages" />
+          <span class="sr-only">{t('menu.language')}</span>
+          <Fragment set:html={langSelect(lang)} />
+        </label>
+        <button type="button" class="edge-menu-item" id="themeToggle" data-static-icon title={t('menu.theme')} aria-label={t('menu.theme')}><ThemeIcon /></button>
+      </div>
+    </details>
+  )}
+  {chatOn && <Chat />}
+  {!bare && <script type="module" src={`${CCS}/theme/client.min.js`} defer></script>}
+  {!bare && <script type="module" src="/lang-switch.js"></script>}
+  {!bare && <script type="module" src="/local-time.js"></script>}
+  {!bare && <script type="module" src={`${CCS}/edge-menu/client.min.js`} defer></script>}
+  {!bare && <script type="module" src={`${CCS}/scroll-row/client.min.js`} defer></script>}
+  <!-- 访问统计的页面脚本：带着这次访问的编号（middleware.ts 记下这次访问时生成）回报屏幕宽度、停留时长等，见 lib/visit.ts。
+       这次访问不进统计（后台、爬虫、标了不统计的设备）时没有编号，也就不加载。 -->
+  {Astro.locals.visitId && <script type="module" src="/visit.js" data-visit={Astro.locals.visitId}></script>}
+</body>
+</html>

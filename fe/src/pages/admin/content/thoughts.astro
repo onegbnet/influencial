@@ -1,0 +1,369 @@
+---
+// 后台「内容」的「思想」Tab。思想栏的知乎摘录（所有者定的）：首页「思想」除了微博语录，还放所有者在这里从知乎回答里手动摘的段落，只放这里加的；
+// 每条必须是回答原文里连续的一段、一字不差——ognb 保存时核对原文（空格和换行不算），存的是原文里那一段。
+// 选进来的回答，动态栏的知乎那格不再放。摘录存在 ognb 里这个站点的库，正式站、预览站各存各的。
+// 也可以「全文选录」：整篇回答原样放进思想栏（所有者要的），只能删、不能改；整篇超过字数上限的回答不出这个按钮（所有者定的）。
+// 分两个下级 Tab（所有者定的）：「知乎回答查询」（默认）按热度（热度 0 的不列）、按日期或随机拣选列回答，一页 50 篇；
+// 「已选的摘录」（?view=picked）是存着的全部摘录。?answer=<回答号> 是一篇回答的原文、全文选录和摘录框，再带 &edit=<第几条> 是改那一条。
+// 从哪一页点进回答的，那一页的参数一路带着，存好了回到那一页、那一篇（所有者要的），不回第 1 页。
+import When from '../../../components/When.astro';
+import Admin from '../../../layouts/Admin.astro';
+import { adminThoughts, adminSetThoughts, adminAnswers, adminAnswer, ADMIN_ANSWERS_PAGE, type AdminAnswerOrder, type ThoughtInput, type ThoughtState } from '../../../lib/admin';
+import { cleanSummary } from '../../../lib/ognb';
+
+const runtime = Astro.locals.runtime;
+const params = Astro.url.searchParams;
+const answerId = /^\d{1,20}$/.test(params.get('answer') ?? '') ? params.get('answer')! : null;
+const view: 'query' | 'picked' = params.get('view') === 'picked' ? 'picked' : 'query';
+
+// 查询的条件。随机拣选每点一次「查询」换一批；这一批由 seed 定，点进回答、存好回来都带着它，回来看到的还是这一批。
+const q = (params.get('q') ?? '').trim();
+const orderParam = params.get('order');
+const order: AdminAnswerOrder = orderParam === 'newest' || orderParam === 'random' ? orderParam : 'hot';
+const offset = order === 'random' ? 0 : Math.max(0, Number(params.get('offset')) || 0);
+const seed = order !== 'random' ? null
+  : /^\d{1,12}$/.test(params.get('seed') ?? '') ? params.get('seed')! : String(Math.floor(Math.random() * 1e9) + 1);
+
+// 来时的那一页：查询页带着条件和第几页，已选的摘录页带 view；extra 是另加的参数（answer、edit、saved）。
+function listHref(extra: Record<string, string> = {}, hash = '', at = offset): string {
+  const qs = new URLSearchParams();
+  if (view === 'picked') {
+    qs.set('view', 'picked');
+  } else {
+    if (q) qs.set('q', q);
+    if (order !== 'hot') qs.set('order', order);
+    if (at > 0) qs.set('offset', String(at));
+    if (seed) qs.set('seed', seed);
+  }
+  for (const [k, v] of Object.entries(extra)) qs.set(k, v);
+  const str = qs.toString();
+  return `/admin/content/thoughts${str ? `?${str}` : ''}${hash}`;
+}
+
+const current = await adminThoughts(runtime);
+let error: string | null = null;
+// 没存成时，把粘贴的那段留在框里。
+let draft: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  const answer = String(form.get('answer') ?? '');
+  const text = String(form.get('text') ?? '');
+  const index = Number(form.get('index') ?? -1);
+  if (!current) {
+    error = '连不上 ognb，读不到现有的摘录';
+  } else {
+    const items = current.map((t): ThoughtInput => (t.full ? { answer: t.answer, full: true } : { answer: t.answer, text: t.text }));
+    // 删、改按第几条认，再核一下那一条还是页面上看到的那条，免得列表在别处变过之后删错。
+    // 表单提交时浏览器把字段里的换行一律换成 \r\n，比之前换回 \n。
+    const target = items[index];
+    const old = String(form.get('old') ?? '').replace(/\r\n?/g, '\n');
+    const same = !!target && target.answer === answer
+      && (form.get('kind') === 'full' ? 'full' in target : 'text' in target && target.text === old);
+    if ((action === 'delete' || action === 'replace') && !same) {
+      error = '摘录列表刚刚变过，刷新再试';
+    } else if (action === 'add') {
+      items.push({ answer, text });
+    } else if (action === 'add_full') {
+      items.push({ answer, full: true });
+    } else if (action === 'replace') {
+      items[index] = { answer, text };
+    } else if (action === 'delete') {
+      items.splice(index, 1);
+    } else {
+      error = '不认识的操作';
+    }
+    if (!error) error = await adminSetThoughts(runtime, items);
+    // 存好了跳回来时的那一页（提交后刷新页面不会再提交一次）：查询页停在刚才那篇回答上，改了的停在那一条上。
+    if (!error) {
+      const hash = view === 'query' ? `#answer-${answer}` : action === 'replace' ? `#thought-${index}` : '';
+      return Astro.redirect(listHref({ saved: answer }, hash), 303);
+    }
+    if (action === 'add' || action === 'replace') draft = text;
+  }
+}
+const saved = params.get('saved');
+
+const STATE_LABEL: Record<Exclude<ThoughtState, 'ok'>, string> = {
+  gone: '回答在知乎上删了或不公开了，首页不放',
+  not_found: '原文里找不到这一段了，首页不放',
+  missing: '数据源里没有这篇回答，首页不放',
+};
+
+// 一篇回答：这篇回答、要改的是第几条。
+const page = answerId ? await adminAnswer(runtime, answerId) : null;
+const editIndex = answerId && params.has('edit') ? Number(params.get('edit')) : -1;
+const editing = current && current[editIndex]?.answer === answerId && !current[editIndex].full ? current[editIndex] : null;
+
+// 知乎回答查询。
+const answers = !answerId && view === 'query' ? await adminAnswers(runtime, q, order, offset, seed) : null;
+const DIM_LABEL: Record<string, string> = { likes: '赞同', favorites: '收藏', comments: '评论' };
+// 「赞同 + 20 × 收藏」这样的写法。
+const heatFormula = (w: Record<string, number>) => Object.entries(w)
+  .filter(([, v]) => v !== 0)
+  .map(([k, v]) => `${v === 1 ? '' : `${v} × `}${DIM_LABEL[k] ?? k}`)
+  .join(' + ');
+const listHint = (a: NonNullable<typeof answers>): string => {
+  const where = q ? `「${q}」查到` : '一共';
+  if (a.items.length === 0) return q ? `「${q}」没查到${order === 'hot' ? '有热度的' : ''}回答。` : `没有${order === 'hot' ? '有热度的' : ''}回答。`;
+  const range = `这是第 ${offset + 1}–${offset + a.items.length} 篇`;
+  if (order === 'hot') return `${where} ${a.total} 篇有热度的回答，${range}，热度高的在前。热度 = ${heatFormula(a.hot_weights)}，是 0 的不列。`;
+  if (order === 'newest') return `${where} ${a.total} 篇回答，${range}，新的在前。`;
+  return `从${q ? `「${q}」查到的` : '全部'} ${a.total} 篇回答里随机拣了 ${a.items.length} 篇，再点「查询」换一批。`;
+};
+
+const subtabs = [
+  { label: '知乎回答查询', href: '/admin/content/thoughts', current: view === 'query' },
+  { label: `已选的摘录${current && current.length > 0 ? `（${current.length}）` : ''}`, href: '/admin/content/thoughts?view=picked', current: view === 'picked' },
+];
+---
+<Admin title="内容" active="content" tab="thoughts" subtabs={subtabs}>
+  {answerId ? (
+    <>
+      <p class="admin-hint"><a class="back" href={listHref({}, view === 'query' ? `#answer-${answerId}` : '')}>← 回到{view === 'picked' ? '已选的摘录' : '查询结果'}</a></p>
+      {error && <p class="admin-alert admin-alert-strong">没保存成：{error}</p>}
+      {page === null ? (
+        <p class="admin-alert admin-alert-strong">连不上 ognb，读不到这篇回答。</p>
+      ) : page === 'missing' ? (
+        <p class="admin-alert admin-alert-strong">数据源里没有这篇回答（{answerId}）。</p>
+      ) : (
+        <>
+          <h2 class="answer-head">{page.title}</h2>
+          <p class="admin-hint">
+            <When at={page.created_at} /> · 赞同 {page.like_count} · 收藏 {page.favorite_count} ·
+            <a href={page.url} target="_blank" rel="noopener noreferrer">在知乎上看 ↗</a>
+          </p>
+          {page.gone && <p class="admin-alert">这篇回答在知乎上删了或不公开了，从它摘的首页不放。</p>}
+          {page.excerpts.length > 0 && (
+            <>
+              <h2>已经从这篇摘的</h2>
+              <ul class="thought-list">
+                {page.excerpts.map((t) => (
+                  <li><blockquote class="thought-text">{t.split('\n').map((p) => <p>{p}</p>)}</blockquote></li>
+                ))}
+              </ul>
+            </>
+          )}
+          {page.paragraphs === null ? (
+            <p class="admin-alert admin-alert-strong">这篇回答还没取到全文，取到之前不能选（抓取每天取 100 篇，新的先取）。</p>
+          ) : (
+            <>
+              {!editing && (page.full_picked ? (
+                <p class="admin-alert">这篇已经全文选录了：思想栏里放的是整篇原文。要撤掉，到<a href="/admin/content/thoughts?view=picked">已选的摘录</a>里删那一条。</p>
+              ) : page.full_allowed && (
+                <form method="post" class="full-form">
+                  <input type="hidden" name="action" value="add_full">
+                  <input type="hidden" name="answer" value={answerId}>
+                  <button type="submit" class="admin-btn">全文选录</button>
+                  <span class="admin-hint">把整篇回答原样放进思想栏（{page.full_chars} 个字），不用摘。</span>
+                </form>
+              ))}
+              <h2>{editing ? '改这一条' : '摘一段'}</h2>
+              <form method="post" class="excerpt-form">
+                <input type="hidden" name="action" value={editing ? 'replace' : 'add'}>
+                <input type="hidden" name="answer" value={answerId}>
+                {editing && <input type="hidden" name="index" value={editIndex}>}
+                {editing && <input type="hidden" name="old" value={editing.text}>}
+                <label for="excerpt" class="admin-hint">从下面的原文里复制连续的一段，粘贴到这里。保存时核对原文，差一个字都不收（空格和换行不计）；存下的是原文里的那一段。</label>
+                <textarea id="excerpt" name="text" rows="5" required spellcheck="false">{draft ?? editing?.text ?? ''}</textarea>
+                <button type="submit" class="admin-btn">{editing ? '保存修改' : '加入思想'}</button>
+              </form>
+              <h2>原文</h2>
+              <div class="answer-original">{page.paragraphs.map((p) => <p>{p}</p>)}</div>
+            </>
+          )}
+        </>
+      )}
+    </>
+  ) : view === 'picked' ? (
+    <>
+      {/* 说明文字写在一行里：中文在源码里折行，浏览器会在折行处多出一个空格。 */}
+      <p class="admin-hint">首页「思想」栏除了微博语录，还放这里从知乎回答里摘的段落，只放这里加的。每条必须是回答原文里连续的一段、一字不差，保存时核对原文。微博语录和这里的摘录合在一起，每条机会均等，每次打开随机一条。选进来的回答，动态栏的知乎那格不再放。首页的数据在边缘缓存 1 分钟，保存后最晚 1 分钟生效。</p>
+      {saved && <p class="admin-alert">已保存。</p>}
+      {error && <p class="admin-alert admin-alert-strong">没保存成：{error}</p>}
+      {current === null ? (
+        <p class="admin-alert admin-alert-strong">连不上 ognb，读不到现有的摘录。</p>
+      ) : current.length === 0 ? (
+        <p class="admin-hint">还没有。到<a href="/admin/content/thoughts">知乎回答查询</a>里找一篇回答，摘一段进来。</p>
+      ) : (
+        <ul class="thought-list">
+          {current.map((t, i) => ({ t, i })).reverse().map(({ t, i }) => (
+            <li id={`thought-${i}`}>
+              <blockquote class:list={['thought-text', { 'thought-full': t.full }]}>{t.text.split('\n').map((p) => <p>{p}</p>)}</blockquote>
+              <div class="thought-foot">
+                <span class="thought-meta">
+                  {t.full && <span class="admin-badge">全文选录</span>}
+                  {t.title || `回答 ${t.answer}`}{t.created_at && <> · <When at={t.created_at} /></>}
+                  {t.state !== 'ok' && <span class="admin-badge admin-badge-strong">{t.full && t.state === 'not_found' ? '原文里没有文字了，首页不放' : STATE_LABEL[t.state]}</span>}
+                </span>
+                <span class="thought-actions">
+                  {t.state !== 'missing' && (t.full
+                    ? <a href={listHref({ answer: t.answer })}>看原文</a>
+                    : <a href={listHref({ answer: t.answer, edit: String(i) })}>改</a>)}
+                  {/* 写明提交到哪：不写的话带着地址里的 #thought-…，删完浏览器又跳到那个位置。 */}
+                  <form method="post" action={listHref()}>
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="index" value={i}>
+                    <input type="hidden" name="answer" value={t.answer}>
+                    <input type="hidden" name="kind" value={t.full ? 'full' : 'text'}>
+                    <input type="hidden" name="old" value={t.full ? '' : t.text}>
+                    <button type="submit">删除</button>
+                  </form>
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  ) : (
+    <>
+      {saved && <p class="admin-alert">已保存。</p>}
+      <form method="get" action="/admin/content/thoughts" class="answer-search">
+        <input type="search" name="q" value={q} placeholder="标题或正文里的词" aria-label="标题或正文里的词">
+        <select name="order" aria-label="排序">
+          <option value="hot" selected={order === 'hot'}>按热度排序</option>
+          <option value="newest" selected={order === 'newest'}>按日期排序</option>
+          <option value="random" selected={order === 'random'}>随机拣选</option>
+        </select>
+        <button type="submit" class="admin-btn">查询</button>
+      </form>
+      {answers === null ? (
+        <p class="admin-alert admin-alert-strong">连不上 ognb，读不到知乎回答。</p>
+      ) : (
+        <>
+          <p class="admin-hint">{listHint(answers)}{answers.items.length > 0 && '点一篇进去摘一段或全文选录。'}</p>
+          {answers.items.length > 0 && (
+            <ul class="answer-list">
+              {answers.items.map((a) => {
+                const n = a.id.split(':')[1];
+                const summary = cleanSummary(a.summary);
+                return (
+                  <li id={`answer-${n}`}>
+                    <a href={listHref({ answer: n })}>
+                      <span class="answer-title">{a.title}{saved === n && <span class="admin-badge">刚保存</span>}</span>
+                      <span class="answer-meta">
+                        <When at={a.created_at} /> · 赞同 {a.like_count} · 收藏 {a.favorite_count} · 热度 {a.hot_score}
+                        {a.picked_full && ' · 已全文选录'}{a.picked > 0 && ` · 已摘 ${a.picked} 段`}{!a.has_body && ' · 还没取到全文'}
+                      </span>
+                      {summary && <span class="answer-summary">{summary}</span>}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {order !== 'random' && (offset > 0 || answers.next_offset !== null) && (
+            <p class="pager">
+              {offset > 0 && <a href={listHref({}, '', Math.max(0, offset - ADMIN_ANSWERS_PAGE))}>← 上一页</a>}
+              {answers.next_offset !== null && <a href={listHref({}, '', answers.next_offset)}>下一页 →</a>}
+            </p>
+          )}
+        </>
+      )}
+    </>
+  )}
+</Admin>
+
+<style>
+  a.back, .admin-hint a, .pager a { color: var(--ink); }
+  .answer-head { margin-top: 0; }
+  .thought-list,
+  .answer-list {
+    list-style: none;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: .625rem;
+  }
+  .thought-list li + li,
+  .answer-list li + li { border-top: 1px solid var(--rule); }
+  .thought-list li { padding: .75rem .875rem; }
+  /* 存好跳回来时停在那一条上，别贴着窗口顶。 */
+  .thought-list li, .answer-list li { scroll-margin-top: 1rem; }
+  .answer-title .admin-badge { margin-left: .5rem; font-weight: 400; }
+  .thought-text { margin: 0; }
+  .thought-text p { margin: 0; line-height: 1.7; overflow-wrap: anywhere; }
+  .thought-text p + p { margin-top: .375rem; }
+  /* 全文选录的是整篇，列表里只露前几行。 */
+  .thought-full {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .thought-meta .admin-badge:first-child { margin: 0 .5rem 0 0; }
+  .full-form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .875rem; margin: 0 0 1rem; }
+  .full-form .admin-hint { margin: 0; }
+  .thought-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+    margin-top: .5rem;
+  }
+  .thought-meta { font-size: .8125rem; color: var(--muted); }
+  .thought-meta .admin-badge { margin-left: .5rem; }
+  .thought-actions { display: flex; align-items: baseline; gap: .75rem; font-size: .875rem; }
+  /* 「改」是链接、「删除」是表单按钮，看起来一样。 */
+  .thought-actions a,
+  .thought-actions button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--muted);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .thought-actions a:hover, .thought-actions a:focus-visible,
+  .thought-actions button:hover, .thought-actions button:focus-visible { color: var(--ink); }
+  .thought-actions form { margin: 0; }
+  .answer-search { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
+  .answer-search input,
+  .answer-search select,
+  .excerpt-form textarea {
+    min-width: 0;
+    padding: .5rem .625rem;
+    border: 1px solid var(--rule);
+    border-radius: .375rem;
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: .875rem;
+  }
+  .answer-search input { flex: 1 1 14rem; }
+  .answer-list a {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+    padding: .625rem .875rem;
+    color: inherit;
+    text-decoration: none;
+  }
+  .answer-list a:hover, .answer-list a:focus-visible { background: var(--ink-soft); }
+  .answer-title { font-weight: 600; }
+  .answer-meta { font-size: .8125rem; color: var(--muted); }
+  .answer-summary {
+    font-size: .875rem;
+    color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .pager { display: flex; gap: 1.5rem; }
+  .excerpt-form { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; margin: 0 0 1rem; }
+  .excerpt-form label { margin: 0; }
+  .excerpt-form textarea { width: 100%; box-sizing: border-box; line-height: 1.7; resize: vertical; }
+  .answer-original {
+    padding: .75rem 1rem;
+    border: 1px solid var(--rule);
+    border-radius: .625rem;
+    line-height: 1.8;
+  }
+  .answer-original p { margin: 0; overflow-wrap: anywhere; }
+  .answer-original p + p { margin-top: .75rem; }
+</style>

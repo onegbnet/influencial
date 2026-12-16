@@ -1,0 +1,11 @@
+---
+import instance from '../lib/instance';
+import Base from '../layouts/Base.astro';
+const t = Astro.locals.t;
+---
+<Base title={`${t('stub.quotes')} · ${instance.domain}`} section="思想">
+  <p style="padding-top:3rem;color:var(--muted)">
+    {t('stub.todo')}
+    <a href="/" style="color:var(--ink)">{t('stub.home')}</a>
+  </p>
+</Base>

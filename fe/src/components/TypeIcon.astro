@@ -1,0 +1,44 @@
+---
+// 标出内容类型。知乎：回答（对话气泡）、文章（文档）、想法（灯泡）、视频（播放框）、提问（问号）；
+// 豆瓣评论：书评（打开的书）、影评（胶片）、乐评（音符）；影像（Flickr）：照片（一张图）、视频（播放框，同知乎视频）、
+// 相册、B站合集（叠着的几张图）、相册合集（单层相片夹）、上级合集（多层相片夹）、Instagram 的单图（同照片）和组图（两张叠着的方块，Instagram 自己轮播图标的样子，跟单图一眼分得开）。单色线条图标（lib/icons.ts）。
+import Icon from './Icon.astro';
+import type { IconName } from '../lib/icons';
+import { type ZhihuType, type DoubanReviewKind, type MediaKind } from '../lib/ognb';
+
+interface Props {
+  kind: ZhihuType | DoubanReviewKind | MediaKind;
+  // 悬停提示的全文（豆瓣评论写「书评《书名》」）；不给就是类型名。
+  label?: string;
+}
+
+const { kind, label: fullLabel } = Astro.props;
+const label = fullLabel || Astro.locals.t(`type.${kind}`);
+const ICON: Record<Props['kind'], IconName> = {
+  answer: 'lucide:message-square-text',
+  article: 'lucide:file-text',
+  pin: 'lucide:lightbulb',
+  zvideo: 'lucide:square-play',
+  video: 'lucide:square-play',
+  question: 'lucide:circle-question-mark',
+  book: 'lucide:book-open',
+  movie: 'lucide:film',
+  music: 'lucide:music',
+  photo: 'lucide:image',
+  single: 'lucide:image',
+  carousel: 'lucide:copy',
+  album: 'lucide:images',
+  collection: 'lucide:images',
+  albumCollection: 'mdi:folder-image',
+  upperCollection: 'mdi:folder-multiple-image',
+};
+---
+<Icon name={ICON[kind]} class="type-icon" label={label} tip />
+
+<style>
+  :global(.icon.type-icon) {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--muted);
+  }
+</style>

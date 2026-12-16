@@ -1,0 +1,238 @@
+---
+// 视频页（所有者定的，照 IvyPress）：/video/{视频号}；/video/{合集}/{视频号} 是合集里的那一个，下面列出整个合集；
+// /video/{合集} 跳到合集里第一个。视频号是 B站（BV 开头）或 YouTube（11 位）的；合集是 B站的合集 ss<号>、系列 sr<号>
+// （只写号的照 IvyPress 当合集号，301 到 ss<号>）。
+// B站和 YouTube 上同一个素材各一份，所有者在后台配对；看哪一份按访客在哪定（lib/ognb.ts 的 pickVideo：大陆看 B站、境外看 YouTube）：
+// 地址里的不是该看的那一份就 302 过去；大陆访客打开只在 YouTube 上的视频，页面说明看不了、不放播放器。合集页的地址一律用 B站的视频号，
+// 境外访客配了对的放 YouTube 的播放器。播放器是两家的官方嵌入（B站 player.bilibili.com、YouTube youtube-nocookie.com），
+// CSP 的 frame-src 放行这两个（middleware.ts）。格式对也要在数据源里才给：没有、已经删了或不公开的、认不出的格式一律 404；
+// ognb 连不上又没有缓存回 503。
+import When from '../../components/When.astro';
+import Base from '../../layouts/Base.astro';
+import MetaRow from '../../components/MetaRow.astro';
+import { isMainlandChina } from '../../lib/region';
+import {
+  videoWork, bilibiliCollection, pickVideo, pickedId, bilibiliCoverSrc, youtubeThumbSrc, formatDuration,
+  type BiliCollectionPage, type BiliVideo,
+} from '../../lib/ognb';
+import { toLink } from '../../lib/to';
+import '../../styles/media.css';
+const t = Astro.locals.t;
+
+const BVID = /^BV[0-9A-Za-z]{10}$/;
+const YTID = /^[0-9A-Za-z_-]{11}$/;
+const LIST = /^s[sr]\d+$/;
+// IvyPress 的合集号（B站合集的号，七位上下）。十一位的数字可能是 YouTube 的视频号，不当合集。
+const SEASON_NUMBER = /^\d{1,10}$/;
+const notFound = () => new Response(`${Astro.locals.t('notFound.video')}\n`, { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const unavailable = () => new Response(`${Astro.locals.t('notFound.videoUnavailable')}\n`, { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const rt = Astro.locals.runtime;
+const origin = Astro.url.origin;
+const parts = (Astro.params.path ?? '').split('/').filter(Boolean);
+const mainland = isMainlandChina(rt?.cf?.country);
+
+const listOf = (s: string) => (LIST.test(s) ? s : SEASON_NUMBER.test(s) ? `ss${s}` : null);
+let listId: string | null = null;
+let vid = '';
+if (parts.length === 1 && listOf(parts[0])) {
+  const id = listOf(parts[0])!;
+  const col = await bilibiliCollection(rt, origin, id);
+  if (col === 'unavailable') return unavailable();
+  if (col === 'missing' || col.gone || col.videos.length === 0) return notFound();
+  return Astro.redirect(`/video/${id}/${col.videos[0].bvid}`, 302);
+}
+if (parts.length === 2 && listOf(parts[0]) && BVID.test(parts[1])) {
+  listId = listOf(parts[0]);
+  vid = parts[1];
+  if (listId !== parts[0]) return Astro.redirect(`/video/${listId}/${vid}`, 301);
+} else if (parts.length === 1 && (BVID.test(parts[0]) || YTID.test(parts[0]))) {
+  vid = parts[0];
+} else {
+  return notFound();
+}
+
+const [work, colRes] = await Promise.all([videoWork(rt, origin, vid), listId ? bilibiliCollection(rt, origin, listId) : null]);
+if (work === 'missing') return notFound();
+if (work !== 'unavailable') {
+  const own = BVID.test(vid) ? work.bilibili : work.youtube;
+  if (!own || own.gone) return notFound();
+}
+if (colRes === 'missing' || (colRes && colRes !== 'unavailable' && (colRes.gone || !colRes.videos.some((v) => v.bvid === vid)))) return notFound();
+if (work === 'unavailable') Astro.response.status = 503;
+
+const w = work === 'unavailable' ? null : work;
+const col: BiliCollectionPage | null = colRes && colRes !== 'unavailable' ? colRes : null;
+const picked = w ? pickVideo(w, mainland) : null;
+// 地址里的不是这位访客该看的那一份就跳过去（合集页不跳，地址一律是 B站的视频号）。
+if (w && picked && !listId && pickedId(picked) !== vid) return Astro.redirect(`/video/${pickedId(picked)}`, 302);
+
+// 页面上的标题、日期、简介用这位访客看的那一份；大陆访客打开只在 YouTube 上的，用 YouTube 那一份的字，不放播放器。
+const shown = picked?.video ?? w?.youtube ?? null;
+const platform = picked?.platform ?? 'youtube';
+const title = shown?.title ?? '';
+const description = shown?.description.trim() ?? '';
+// B站播放器要带 aid 和 cid：只有 bvid 时，手机版播放器先调 B站的 view 接口查这两样，那一步常被风控拦掉，
+// 访客就只看到「视频不见了」的出错画面（ognb 的 bilibili_cid.py）。cid 还没取到的只能先只带 bvid。
+const biliIds = (v: BiliVideo) => (v.cid ? `aid=${v.aid}&cid=${v.cid}&p=1&` : '') + `bvid=${v.bvid}`;
+const embed = !picked ? null : picked.platform === 'bilibili'
+  ? `https://player.bilibili.com/player.html?isOutside=true&${biliIds(picked.video)}&high_quality=1&danmaku=0&autoplay=0`
+  : `https://www.youtube-nocookie.com/embed/${picked.video.id}`;
+const poster = !picked ? null : picked.platform === 'bilibili' ? bilibiliCoverSrc(picked.video.cover, 1280) : youtubeThumbSrc(picked.video.id, 'maxres');
+// 去平台上看：页头日期、来源、标题那一块整块链过去（跟照片页一样）；大陆访客打开只在 YouTube 上的，没有 picked，不给链接。
+const outLink = !picked ? null : picked.platform === 'bilibili' ? toLink('bilibili', 'video', picked.video.bvid) : toLink('youtube', 'video', picked.video.id);
+---
+<Base title={`${title || t('video.fallback')} · ${t('site.name')}`} section="影像" heading={w ? title || t('video.fallback') : undefined} icon="video"
+      date={shown ? shown.published_at : undefined} source={platform} type="video"
+      href={outLink ?? undefined} hrefTitle={t('view.watchOn', { name: platform === 'bilibili' ? t('source.bilibili') : 'YouTube' })}>
+  {poster && <meta slot="head" property="og:image" content={`${origin}${poster}`}>}
+  {title && <meta slot="head" property="og:title" content={title}>}
+  {!w ? (
+    <p class="media-note">{t('video.unavailable')}</p>
+  ) : (
+    <article class="video-page">
+      {embed ? (
+        <div class="video-player">
+          <iframe src={embed} title={title} loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"
+                  allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"></iframe>
+        </div>
+      ) : (
+        <p class="media-note">{t('video.youtubeOnly')}</p>
+      )}
+      {description && <p class="media-description">{description}</p>}
+      {shown && (
+        <p class="media-links">
+          <span class="video-length">{t('video.duration', { v: formatDuration(shown.duration) })}</span>
+        </p>
+      )}
+
+      {col && (
+        <section class="video-list">
+          <div class="block-head"><h2>{col.name}</h2></div>
+          <p class="video-list-count">{t('video.count', { n: col.count })}</p>
+          <ol>
+            {col.videos.map((v, i) => {
+              const cover = bilibiliCoverSrc(v.cover, 320);
+              const current = v.bvid === vid;
+              return (
+                <li>
+                  <a href={`/video/${col.id}/${v.bvid}`} aria-current={current ? 'page' : undefined}>
+                    <span class="video-list-index">{i + 1}</span>
+                    {cover
+                      ? <img src={cover} width="320" height="200" alt="" loading="lazy" decoding="async">
+                      : <span class="video-list-blank" aria-hidden="true"></span>}
+                    <span class="video-list-text">
+                      <span class="video-list-title">{v.title}</span>
+                      <span class="video-list-meta"><When at={v.published_at} /> · {formatDuration(v.duration)}</span>
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
+      {!col && w.collections.length > 0 && (
+        <section class="video-collections">
+          <div class="block-head"><h2>{t('video.collections')}</h2></div>
+          <div class="album-cards">
+            {w.collections.map((c) => {
+              const cover = bilibiliCoverSrc(c.cover, 480);
+              return (
+                <a class="album-card" href={`/video/${c.id}/${w.bilibili!.bvid}`}>
+                  {c.updated_at && <MetaRow date={c.updated_at} source="bilibili" type="collection" />}
+                  {cover
+                    ? <img class="album-cover" src={cover} width="480" height="300" alt="" loading="lazy" decoding="async">
+                    : <span class="album-cover album-cover-blank" aria-hidden="true"></span>}
+                  <span class="album-title">{c.name}</span>
+                  <span class="album-count">{t('video.count', { n: c.count })}</span>
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </article>
+  )}
+</Base>
+
+<style>
+  /* 播放器跟照片页的大图一样跳出正文栏、按窗口铺开：16:9，尽量宽，整个放得进一屏，最宽 1280。 */
+  .video-player {
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
+    padding: 0 1rem;
+    display: flex;
+    justify-content: center;
+  }
+  .video-player iframe {
+    display: block;
+    width: min(100%, calc(85svh * 16 / 9), 1280px);
+    aspect-ratio: 16 / 9;
+    border: 0;
+    border-radius: .625rem;
+    background: #000;
+  }
+  .video-length { color: var(--muted); }
+  .video-list,
+  .video-collections { margin-top: 2.5rem; }
+  .video-list-count {
+    margin: -.5rem 0 1rem;
+    font-size: .875rem;
+    color: var(--muted);
+  }
+  .video-list ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: .5rem;
+  }
+  .video-list a {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .375rem;
+    border-radius: .5rem;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .video-list a:hover,
+  .video-list a:focus-visible { background: var(--ink-soft); }
+  .video-list a[aria-current] { background: var(--ink-soft); font-weight: 600; }
+  .video-list-index {
+    flex: none;
+    width: 1.5rem;
+    text-align: end;
+    font-size: .8125rem;
+    color: var(--muted);
+  }
+  .video-list img,
+  .video-list-blank {
+    flex: none;
+    display: block;
+    width: 6.4rem;
+    height: 4rem;
+    border-radius: .375rem;
+    object-fit: cover;
+    background: var(--ink-soft);
+  }
+  .video-list-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .video-list-title {
+    font-size: .9375rem;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .video-list-meta {
+    font-size: .75rem;
+    color: var(--muted);
+    font-weight: 400;
+  }
+</style>

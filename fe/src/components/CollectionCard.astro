@@ -1,0 +1,20 @@
+---
+// 合集卡片：跟相册卡片一个样子（styles/media.css），类型图标不同；相册页和合集页用。
+// 封面是合集里排在最前面那本相册的封面。
+import MetaRow from './MetaRow.astro';
+import { collectionCount, collectionKind, flickrCoverSrc, flickrText, type FlickrCollection } from '../lib/ognb';
+
+interface Props { collection: FlickrCollection }
+
+const { collection: c } = Astro.props;
+const cover = flickrCoverSrc(c, 'z') ?? flickrCoverSrc(c, 'm');
+const size = c.cover?.z ?? c.cover?.m;
+---
+<a class="album-card" href={`/collection/${c.id}`}>
+  <MetaRow date={c.updated_at} source="piwigo" type={collectionKind(c)} />
+  {cover && size
+    ? <img class="album-cover" src={cover} width={size.width} height={size.height} alt="" loading="lazy" decoding="async">
+    : <span class="album-cover album-cover-blank" aria-hidden="true"></span>}
+  <span class="album-title">{flickrText(c.title)}</span>
+  <span class="album-count">{collectionCount(c, Astro.locals.t)}</span>
+</a>

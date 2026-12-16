@@ -1,0 +1,23 @@
+---
+// 首页的出错页：首页向 ognb 要现场选取的结果没要到时（ognb 连不上），pages/index.astro rewrite 到这里（网址不变），回 503。
+// 所有者 2026-12-15 定的：取不到就显示出错页，不拿旧结果顶替。直接访问 /home-unavailable 回 404（index 在 Astro.locals.homeUnavailable 上做记号）。
+// 样子跟首页开头一样：logo 在左、右边是那句话（首页语录的位置），logo 链回首页。
+import instance from '../lib/instance';
+import Base from '../layouts/Base.astro';
+import Intro from '../components/Intro.astro';
+const t = Astro.locals.t;
+
+if (!Astro.locals.homeUnavailable) {
+  return new Response(null, { status: 404 });
+}
+Astro.response.status = 503;
+Astro.response.headers.set('Retry-After', '60');
+---
+<Base title={t('site.name')}>
+  <h1 class="sr-only">{t('site.name')} · {instance.person}</h1>
+  <section class="block">
+    <Intro icon="quote" logoHref="/">
+      <blockquote><p>{t('home.unavailable')}</p></blockquote>
+    </Intro>
+  </section>
+</Base>

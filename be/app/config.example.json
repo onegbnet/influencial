@@ -1,0 +1,430 @@
+{
+  "instance": {
+    "name": "EXAMPLE.ORG",
+    "domain": "example.org",
+    "user_agent": "ognb/1.0 (+https://example.org)",
+    "old_domains": [
+      "site.example",
+      "older.example",
+      "cdn-old.example"
+    ],
+    "old_flickr_mirror": "cdn-old.example",
+    "old_subdomain_sites": {
+      "diary": "diary",
+      "journal": "journal",
+      "wow": "games"
+    }
+  },
+  "zhihu": {
+    "every_seconds": 21600,
+    "body_daily": 100,
+    "download_budget_seconds": 1200,
+    "hot_weights": {
+      "likes": 1,
+      "favorites": 20
+    }
+  },
+  "douban": {
+    "personage": "10000001",
+    "every_seconds": 604800,
+    "featured": []
+  },
+  "flickr": {
+    "user_id": "",
+    "every_seconds": 86400,
+    "off": true
+  },
+  "piwigo": {
+    "base": "http://ogn-piwigo-web",
+    "default_offset": "+08:00",
+    "no_album": "1",
+    "license": "by-sa-4.0",
+    "thumbs_per_run": 30,
+    "every_seconds": 3600
+  },
+  "douban_reviews": {
+    "user": "owner",
+    "types": [
+      "book",
+      "movie",
+      "music"
+    ],
+    "every_seconds": 86400
+  },
+  "douban_interests": {
+    "user": "owner",
+    "types": [
+      "movie",
+      "book",
+      "music"
+    ],
+    "statuses": [
+      "mark",
+      "doing",
+      "done"
+    ],
+    "every_seconds": 86400,
+    "pause_seconds": 3
+  },
+  "flickr_details": {
+    "every_seconds": 3600,
+    "per_run": 200,
+    "off": true
+  },
+  "bilibili": {
+    "mid": "200000002",
+    "every_seconds": 86400
+  },
+  "bilibili_cid": {
+    "every_seconds": 3600
+  },
+  "bilibili_login": {
+    "every_seconds": 43200
+  },
+  "youtube": {
+    "channel": "@examplechannel",
+    "every_seconds": 86400
+  },
+  "zhihu_video": {
+    "every_seconds": 86400
+  },
+  "zhihu_login": {
+    "every_seconds": 86400
+  },
+  "instagram": {
+    "every_seconds": 86400,
+    "username": ""
+  },
+  "commons": {
+    "every_seconds": 86400,
+    "user": "ExampleUser",
+    "thumb_width": 640,
+    "search_days": 7,
+    "search_wikis": [
+      "zh",
+      "en",
+      "ja",
+      "ms",
+      "vi",
+      "id",
+      "th"
+    ],
+    "prefer_wikis": [
+      "en.wikipedia.org",
+      "zh.wikipedia.org",
+      "ja.wikipedia.org"
+    ]
+  },
+  "instagram_login": {
+    "every_seconds": 86400
+  },
+  "wechat": {
+    "every_seconds": 86400
+  },
+  "douban_login": {
+    "every_seconds": 86400
+  },
+  "inbox": {
+    "url": "http://ognb:8081"
+  },
+  "wordpress": {
+    "base": "http://ogn-wp",
+    "host": "wp.example.org",
+    "sites": [
+      "",
+      "journal",
+      "diary",
+      "games",
+      "notes",
+      "on"
+    ],
+    "feed_sites": [
+      "diary"
+    ],
+    "all_shown_sites": [
+      "journal"
+    ],
+    "every_seconds": 600,
+    "refresh_seconds": 86400
+  },
+  "mediawiki": {
+    "base": "http://ogn-mw",
+    "host": "mw.example.org",
+    "api": "/api.php",
+    "namespaces": [
+      0,
+      6,
+      14
+    ],
+    "on_site": false,
+    "feed_exclude_categories": [
+      "私人资料",
+      "学校和教育机构",
+      "译作",
+      "精选",
+      "Imported vocabulary"
+    ],
+    "feed_ignore_categories": [
+      "含有受损文件链接的页面",
+      "方案",
+      "笔记",
+      "草稿"
+    ],
+    "every_seconds": 600,
+    "refresh_seconds": 86400
+  },
+  "thoughts": {
+    "max_chars": 1000
+  },
+  "videos": {
+    "on_site": false
+  },
+  "github": {
+    "org": "exampleorg",
+    "every_seconds": 86400,
+    "max_commit_fetches": 40
+  },
+  "one": {
+    "hub": "https://example.org"
+  },
+  "home": {
+    "sections": [
+      {
+        "key": "thoughts",
+        "name": "思想",
+        "view": "region",
+        "cells": [
+          {
+            "source": [
+              "weibo.quote",
+              "zhihu.excerpt"
+            ],
+            "template": {
+              "count": 1
+            }
+          }
+        ]
+      },
+      {
+        "key": "updates",
+        "name": "动态",
+        "view": "card",
+        "cells": [
+          {
+            "source": "wordpress.post",
+            "template": {
+              "pool_by": "context.id"
+            }
+          },
+          {
+            "source": "mediawiki.page",
+            "template": {
+              "pool_by": "category"
+            }
+          },
+          {
+            "source": "zhihu.answer",
+            "deny_used_by": "zhihu.excerpt",
+            "template": {
+              "pools": [
+                {
+                  "name": "latest",
+                  "kind": "time",
+                  "within_days": 30,
+                  "max_days": 365
+                },
+                {
+                  "name": "hot",
+                  "kind": "heat",
+                  "top": 100,
+                  "window": "half_year"
+                },
+                {
+                  "name": "random",
+                  "kind": "random",
+                  "sample": 30,
+                  "max_sample": 90
+                }
+              ],
+              "pick_pool": "uniform",
+              "coin": {
+                "tails": "uniform",
+                "heads": {
+                  "factors": [
+                    {
+                      "heat": {
+                        "by": "quantile",
+                        "clamp": [
+                          0.1,
+                          0.9
+                        ],
+                        "skip_zero": true
+                      }
+                    }
+                  ]
+                }
+              },
+              "expand": {
+                "latest": {
+                  "days": 30
+                },
+                "hot": {
+                  "half_years": 1
+                },
+                "random": {
+                  "sample": 30
+                }
+              }
+            }
+          },
+          {
+            "source": "wechat.article",
+            "template": {
+              "count": 1
+            }
+          },
+          {
+            "source": "douban.review",
+            "template": {
+              "pool_by": "category"
+            }
+          }
+        ]
+      },
+      {
+        "key": "media",
+        "name": "影像",
+        "view": "card",
+        "cells": [
+          {
+            "source": "instagram.post",
+            "require": [
+              "image"
+            ],
+            "template": {
+              "count": 1
+            }
+          },
+          {
+            "source": "commons.file",
+            "template": {
+              "count": 1
+            }
+          },
+          {
+            "source": "video.work",
+            "template": {
+              "count": 1
+            }
+          },
+          {
+            "source": "zhihu.zvideo",
+            "require": [
+              "image"
+            ],
+            "template": {
+              "count": 1
+            }
+          },
+          {
+            "source": "piwigo.photo",
+            "template": {
+              "fill": 5
+            }
+          }
+        ]
+      },
+      {
+        "key": "works",
+        "name": "作品",
+        "view": "list",
+        "cells": [
+          {
+            "source": "douban.work",
+            "template": {
+              "modes": [
+                {
+                  "name": "list",
+                  "all": true
+                },
+                {
+                  "name": "featured",
+                  "where": {
+                    "featured": true
+                  },
+                  "count": 1
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "key": "interests",
+        "name": "兴趣",
+        "view": "list",
+        "cells": [
+          {
+            "source": "github.repo",
+            "allow": "github:shown",
+            "require": [
+              "updated"
+            ],
+            "template": {
+              "all": true,
+              "sort": [
+                {
+                  "by": "updated",
+                  "order": "desc"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "api": {
+    "log": "all"
+  },
+  "analytics": {
+    "enabled": true,
+    "every_seconds": 60,
+    "delay_seconds": 120,
+    "wait_seconds": 1800,
+    "batch": 200,
+    "timeout_seconds": 10,
+    "umami": {
+      "url": "http://ogn-analytics:3000",
+      "websites": {
+        "preview": "00000000-0000-0000-0000-000000000001",
+        "prod": "00000000-0000-0000-0000-000000000002"
+      }
+    },
+    "ga4": {
+      "collect_url": "https://www.google-analytics.com/mp/collect",
+      "debug_url": "https://www.google-analytics.com/debug/mp/collect"
+    }
+  },
+  "chat": {
+    "max_chars": 1000,
+    "per_minute": 5,
+    "per_day": 30,
+    "site_per_day": 300,
+    "history": 200,
+    "verify_per_address": 3,
+    "verify_per_ip": 5,
+    "verify_per_site": 50
+  },
+  "mail": {
+    "address": "hi@example.org",
+    "display_name": "示例站",
+    "mailgun_api": "https://api.eu.mailgun.net/v3",
+    "mailgun_domain": "example.org",
+    "max_bytes": 27262976,
+    "max_parts": 5,
+    "max_attachment_bytes": 20971520,
+    "reject_dmarc_fail": true,
+    "verify_base": "https://verify.example.org"
+  }
+}

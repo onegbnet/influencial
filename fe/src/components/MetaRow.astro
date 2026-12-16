@@ -1,0 +1,81 @@
+---
+// 卡片顶部一行：左边日期色块，右边小图标（来源池或内容类型可选，再是来源平台）。全站卡片统一用它——所有者定的卡片规范是
+// 「日期块在左、数据来源在右、整张卡片可点」，所以它总是放在一个整块可点的链接里（链接悬停时来源图标上品牌色）。
+import CategoryIcon from './CategoryIcon.astro';
+import PoolIcon from './PoolIcon.astro';
+import SourceIcon from './SourceIcon.astro';
+import TypeIcon from './TypeIcon.astro';
+import type { DoubanReviewKind, MediaKind, PoolKind, ZhihuType } from '../lib/ognb';
+import type { Source } from '../lib/sources';
+import { beijingDate, isInstant } from '../lib/ognb';
+
+interface Props {
+  date: string;
+  source: Source;
+  pool?: PoolKind;
+  type?: ZhihuType | DoubanReviewKind | MediaKind;
+  // 类型图标的悬停提示全文（豆瓣评论的「书评《书名》」）。
+  typeLabel?: string;
+  // WordPress 文章的分类，一个分类一个图标，放在来源图标左边；tip 是悬停提示（站点名 · 分类名）。
+  categories?: { name: string; tip?: string }[];
+}
+
+const { date, source, pool, type, typeLabel, categories } = Astro.props;
+// date 是时刻时先写北京日期，页面脚本按浏览器时区改写（data-at）。
+const at = isInstant(date) ? date : undefined;
+const shown = at ? beijingDate(at) : date;
+// 日期拆成年、月、日三段：放不下时先去掉日、再去掉月（见下面的样式），不折行。
+const parts = /^(\d{4})(-\d{2})?(-\d{2})?$/.exec(shown);
+---
+<span class="meta-row">
+  <span class="meta-date">
+    <span class="date-chip" data-at={at}>{parts
+      ? <>{parts[1]}{parts[2] && <span class="date-month">{parts[2]}</span>}{parts[3] && <span class="date-day">{parts[3]}</span>}</>
+      : shown}</span>
+  </span>
+  <span class="meta-icons">
+    {pool && <PoolIcon kind={pool} />}
+    {type && <TypeIcon kind={type} label={typeLabel} />}
+    {categories?.map((c) => <CategoryIcon name={c.name} tip={c.tip} />)}
+    <SourceIcon source={source} />
+  </span>
+</span>
+
+<style>
+  .meta-row {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-bottom: .625rem;
+  }
+  /* 日期占右边图标以外剩下的地方，按这块地方有多宽决定显示到哪一段（所有者定的）：放得下就年-月-日，
+     放不下就年-月，再窄就只有年；日期永远不折行。门槛是按日期块在 .75rem 字号下的实际宽度量的，留了一成余量。 */
+  .meta-date {
+    flex: 1;
+    min-width: 0;
+    container-type: inline-size;
+  }
+  @container (width < 5.5rem) {
+    .date-day { display: none; }
+  }
+  @container (width < 4.25rem) {
+    .date-month { display: none; }
+  }
+  /* 日期色块：全站唯一的日期样式，放在正文上方 */
+  .date-chip {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--ink-soft);
+    padding: .2rem .5rem;
+    border-radius: .25rem;
+  }
+  .meta-icons {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-inline-start: auto;
+  }
+</style>

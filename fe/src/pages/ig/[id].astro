@@ -1,0 +1,99 @@
+---
+// Instagram 帖子的页面，网址是 /photo/{shortcode}：pages/photo/[id].astro 认出 shortcode 就 rewrite 到这里（网址不变），直接访问 /ig/… 回 404（photo 页在 Astro.locals.instagramPhoto 上做记号）。
+// 大陆访客看不到 Instagram 的任何东西（所有者 2026-11-24 定的），回 404（不是提示页，提示页等于告诉他们这里有内容；这一步是默认，没问过）。
+// 页面照 Flickr 的照片页：页头（日期、来源、标题）整块链到 Instagram 上的这一条，大图、大图下面一行（左边张数、右边随机影像的图标）、说明文字。
+// 标题是说明文字的第一行，完整的说明放在正文里。图是 ognb 下载存着的，经 /img/instagram/{图号} 取。
+// 视频只有封面，叠播放键、点了去 Instagram 看。轮播帖（组图）下面是每一张的 75px 方块，点方块或大图盖一层 PhotoSwipe 浮层左右滑着看，
+// 方块和浮层都跟相册页一样（styles/media.css、public/media-lightbox.js）；浮层里点照片回到这一页。
+import Icon from '../../components/Icon.astro';
+import Base from '../../layouts/Base.astro';
+import Lightbox from '../../components/Lightbox.astro';
+import MediaBar from '../../components/MediaBar.astro';
+import { mediaSource } from '../../lib/media';
+import { isMainlandChina } from '../../lib/region';
+import { instagramPost, instagramBig, instagramImageSrc, instagramTitle, instagramKind, bigImageStyle, bigImageSizes } from '../../lib/ognb';
+import { toLink } from '../../lib/to';
+import '../../styles/media.css';
+const t = Astro.locals.t;
+
+const notFound = () => new Response(`${Astro.locals.t('notFound.post')}\n`, { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const shortcode = Astro.params.id ?? '';
+// 只认 pages/photo/[id].astro rewrite 过来的（它在 locals 上做了记号）；rewrite 之后 Astro.request、Astro.url 都已经是 /ig/…，只能靠这个认。
+if (!Astro.locals.instagramPhoto) return notFound();
+if (isMainlandChina(Astro.locals.runtime?.cf?.country)) return notFound();
+if (mediaSource(shortcode) !== 'instagram') return notFound();
+const post = await instagramPost(Astro.locals.runtime, Astro.url.origin, shortcode);
+if (post === 'missing' || (post !== 'unavailable' && post.gone)) return notFound();
+if (post === 'unavailable') Astro.response.status = 503;
+
+const p = post === 'unavailable' ? null : post;
+const title = p ? instagramTitle(p, t(`type.${instagramKind(p)}`)) : '';
+const caption = p?.caption.trim() ?? '';
+// 轮播帖大图放第一张；视频放封面（缩略图）。
+const first = p ? (p.media === 'carousel' ? p.images[0] ?? p.cover : p.cover) : null;
+const big = first ? instagramBig(first) : null;
+const igHref = p ? toLink('instagram', 'post', p.shortcode) : undefined;
+const carousel = p?.media === 'carousel' && p.images.filter((i) => i.available).length > 1;
+const photos = p ? p.images.filter((i) => i.available) : [];
+const date = p ? p.posted_at : '';
+---
+<Base title={`${title || t('ig.fallback')} · ${t('site.name')}`} section="影像" heading={title || undefined}
+      icon={p?.media === 'video' ? 'video' : p?.media === 'carousel' ? 'album' : 'photo'}
+      date={p ? date : undefined} source="instagram" type={p ? instagramKind(p) : undefined} href={igHref} hrefTitle={t('view.onInstagram')}>
+  {big && <meta slot="head" property="og:image" content={`${Astro.url.origin}${big.src}`}>}
+  {title && <meta slot="head" property="og:title" content={title}>}
+  {!p ? (
+    <p class="media-note">{t('ig.unavailable')}</p>
+  ) : (
+    <article class="photo-page">
+      {big && (
+        <figure class="photo-big" style={bigImageStyle(big)}>
+          {p.media === 'video' ? (
+            <a class="photo-big-link" href={igHref} aria-label={t('view.playVideoOnInstagram')}>
+              <img src={big.src} width={big.width} height={big.height} alt={title}>
+              <span class="media-play" aria-hidden="true">
+                <Icon name="fill:play-fill" size={22} />
+              </span>
+            </a>
+          ) : (
+            <a class="photo-big-link" href={big.src} data-album-index={carousel ? 0 : undefined}>
+              <img src={big.src} sizes={bigImageSizes(big, '90vh')} width={big.width} height={big.height} alt={title}>
+            </a>
+          )}
+        </figure>
+      )}
+      <MediaBar big={big} random={{ href: `/photo/random?from=instagram&not=${p.shortcode}`, label: t('photo.random') }}>
+        {carousel && <p class="ig-count">{t('ig.count', { n: photos.length })}</p>}
+      </MediaBar>
+      {caption && caption !== title && <p class="media-description ig-caption">{caption}</p>}
+
+      {carousel && (
+        <div class="album-thumbs">
+          {photos.map((img, i) => {
+            const src = instagramImageSrc(img)!;
+            // 浮层（PhotoSwipe）用的：每张图的地址和尺寸；点浮层里的照片回到这一页（href 就是本页）。
+            return (
+              <a class="album-thumb" href={`/photo/${p.shortcode}`} data-album-index={i}
+                 data-pswp-src={src} data-pswp-width={img.width ?? 1080} data-pswp-height={img.height ?? 1080} data-cropped="true"
+                 data-date={date} data-title={i === 0 ? title : ''} data-video={img.media === 'video' ? '' : undefined}>
+                <img src={src} width="75" height="75" alt="" loading="lazy" decoding="async">
+                {img.media === 'video' && (
+                  <span class="media-play" aria-hidden="true">
+                    <Icon name="fill:play-fill" size={12} />
+                  </span>
+                )}
+              </a>
+            );
+          })}
+        </div>
+      )}
+    </article>
+  )}
+  {carousel && <Lightbox source="instagram" />}
+</Base>
+
+<style>
+  .ig-count { margin: 0; }
+  /* 说明文字保留作者的换行。 */
+  .ig-caption { white-space: pre-line; overflow-wrap: anywhere; }
+</style>

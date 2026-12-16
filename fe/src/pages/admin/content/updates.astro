@@ -1,0 +1,170 @@
+---
+// 后台「内容」的「动态」Tab：所有者 WordPress 的文章。所有者定的：全部文章都列在这里，勾选的才在网站上显示——
+// 有文章页 /{站点}/{文章号}、列在站点的文章列表 /{站点} 里；进首页「动态」栏的站点（ognb 的 wordpress.feed_sites）
+// 勾选的还进 WordPress 那一格的池子。没勾的网站上没有这一篇：别的文章里链到它的去掉链接、留文字，只有它用到的图也不给。
+// 按站点分下级 Tab（?site=<站点路径>，默认第一个），保存只换这个站点的勾选。勾选存在 ognb 里这个站点的库，正式站、预览站各勾各的。
+// 例外是不用勾选、文章全部显示的站点（ognb 的 wordpress.all_shown_sites，页脚链到它的文章列表）：只列文章，没有勾选框。
+// 最后一个下级 Tab 是「公众号」（?site=wechat，所有者 2026-11-24 定的）：所有者认证号的全部文章列在这里，勾选的才进首页「动态」栏公众号那一格的池子；
+// 公众号的文章不在本站显示正文，点了直接去腾讯那边看（所以没有「本站页面」），这里的标题链到腾讯的原文。
+import When from '../../../components/When.astro';
+import Admin from '../../../layouts/Admin.astro';
+import { adminWordpress, adminSetWordpressShown, adminWechat, adminSetWechatShown } from '../../../lib/admin';
+
+const runtime = Astro.locals.runtime;
+const WECHAT = 'wechat';
+let error: string | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const site = String(form.get('site') ?? '');
+  if (site === WECHAT) {
+    // 每篇一个发布日输入框（date_<文章号>），空的不存。
+    const dates: Record<string, string> = {};
+    for (const [k, v] of form.entries()) if (k.startsWith('date_') && typeof v === 'string' && v.trim()) dates[k.slice(5)] = v.trim();
+    error = await adminSetWechatShown(runtime, form.getAll('shown').map(String), dates);
+  } else {
+    const ids = form.getAll('shown').map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+    error = await adminSetWordpressShown(runtime, site, ids);
+  }
+  // 存好了就跳回这个站点（提交后刷新页面不会再提交一次）。
+  if (!error) return Astro.redirect(`/admin/content/updates?site=${encodeURIComponent(site)}&saved=1`, 303);
+}
+const [data, wechat] = await Promise.all([adminWordpress(runtime), adminWechat(runtime)]);
+// 只有页面、没有文章的站点（主站）不列。
+const sites = (data?.sites ?? []).filter((s) => data!.items.some((p) => p.site === s.site));
+const onWechat = Astro.url.searchParams.get('site') === WECHAT && wechat !== null;
+const site = onWechat ? undefined : sites.find((s) => s.site === Astro.url.searchParams.get('site')) ?? sites[0];
+const posts = site ? data!.items.filter((p) => p.site === site.site) : [];
+const saved = Astro.url.searchParams.has('saved');
+const subtabs = [
+  ...sites.map((s) => {
+    const all = data!.items.filter((p) => p.site === s.site);
+    return {
+      label: `${s.name}（${all.filter((p) => p.shown).length}/${all.length}）`,
+      href: `/admin/content/updates?site=${encodeURIComponent(s.site)}`,
+      current: s.site === site?.site,
+    };
+  }),
+  ...(wechat && wechat.length > 0 ? [{
+    label: `公众号（${wechat.filter((a) => a.shown).length}/${wechat.length}）`,
+    href: `/admin/content/updates?site=${WECHAT}`,
+    current: onWechat,
+  }] : []),
+];
+---
+<Admin title="内容" active="content" tab="updates" subtabs={subtabs.length > 1 ? subtabs : undefined}>
+  <h2>{onWechat ? '公众号文章' : '博客文章'}</h2>
+  {onWechat ? (
+    <p class="admin-hint">{[
+      '勾选的文章才会被首页「动态」栏公众号那一格抽到，一篇都没勾这一格就不出现。公众号的文章本站不放正文，首页点了直接去腾讯那边看，所以没有本站页面；「在公众号上看」链到腾讯上的原文。',
+      '发布日：微信接口只给素材库图文的最后修改时间（灰字），拿不到真实发布日，腾讯的文章页也不让服务器抓。所以请对着文章页上的日期，在每篇右边的框里填发布日；填了的首页卡片用它，没填的才用最后修改时间。',
+      '和 WordPress 同标题的文章不判重，各按各的勾选显示。保存后首页在边缘缓存 1 分钟，最晚 1 分钟生效。',
+    ].join('')}</p>
+  ) : site?.all_shown ? (
+    <p class="admin-hint">{[
+      `${site.name}的文章不用勾选，已发布的全部在网站上显示：都有自己的文章页，列在站点的文章列表 /${site.site} 里`,
+      `${site.feed ? '，还会被首页「动态」栏 WordPress 那一格抽到' : '；这个站点的文章不进首页'}。要改回勾选才显示，把它从 ognb 的 wordpress.all_shown_sites 里去掉。`,
+    ].join('')}</p>
+  ) : (
+  <p class="admin-hint">{[
+    `勾选的文章才在网站上显示：有自己的文章页，列在站点的文章列表里${site?.feed ? '，还会被首页「动态」栏 WordPress 那一格抽到' : '；这个站点的文章不进首页'}。`,
+    '没勾的网站上没有这一篇，别的文章里链到它的地方只留文字。保存只改这个站点的勾选；首页和文章页在边缘缓存 1 分钟，保存后最晚 1 分钟生效。',
+  ].join('')}</p>
+  )}
+  {saved && <p class="admin-alert">已保存。</p>}
+  {error && <p class="admin-alert admin-alert-strong">没保存成：{error}</p>}
+  {onWechat ? (
+    <form method="post">
+      <input type="hidden" name="site" value={WECHAT}>
+      <ul class="post-picks">
+        {wechat!.map((a) => (
+          <li>
+            <label>
+              <input type="checkbox" name="shown" value={a.id} checked={a.shown}>
+              <span class="post-pick-text">
+                <span class="post-pick-head">
+                  <span class="post-pick-title">{a.title || '（无标题）'}</span>
+                  <span class="post-pick-meta">{a.created_at && <>最后修改 <When at={a.created_at} /></>}{a.created_at && a.author && ' · '}{a.author}</span>
+                </span>
+                {a.digest && <span class="post-pick-excerpt">{a.digest}</span>}
+              </span>
+            </label>
+            <div class="post-pick-date">
+              <span>发布日</span>
+              <input type="date" name={`date_${a.id}`} value={a.published_on ?? ''} aria-label={`「${a.title}」的发布日`}>
+            </div>
+            <a class="post-pick-open" href={a.url} target="_blank" rel="noopener noreferrer">在公众号上看</a>
+          </li>
+        ))}
+      </ul>
+      <button type="submit" class="admin-btn">保存</button>
+    </form>
+  ) : data === null ? (
+    <p class="admin-alert admin-alert-strong">连不上 ognb，读不到文章列表。</p>
+  ) : !site ? (
+    <p class="admin-alert">WordPress 里还没有已发布的文章。</p>
+  ) : site.all_shown ? (
+    <ul class="post-picks">
+      {posts.map((p) => (
+        <li>
+          <span class="post-pick-static">
+            <span class="post-pick-text">
+              <span class="post-pick-head">
+                <span class="post-pick-title">{p.title || '（无标题）'}</span>
+                <span class="post-pick-meta">{p.published_at && <When at={p.published_at} />}{p.published_at && p.categories.length > 0 && ' · '}{p.categories.join('、')}</span>
+              </span>
+              {p.excerpt && <span class="post-pick-excerpt">{p.excerpt}</span>}
+            </span>
+          </span>
+          <a class="post-pick-open" href={`/${p.site}/${p.id}`} target="_blank" rel="noopener">本站页面</a>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <form method="post">
+      <input type="hidden" name="site" value={site.site}>
+      <ul class="post-picks">
+        {posts.map((p) => (
+          <li>
+            <label>
+              <input type="checkbox" name="shown" value={p.id} checked={p.shown}>
+              <span class="post-pick-text">
+                <span class="post-pick-head">
+                  <span class="post-pick-title">{p.title || '（无标题）'}</span>
+                  <span class="post-pick-meta">{p.published_at && <When at={p.published_at} />}{p.published_at && p.categories.length > 0 && ' · '}{p.categories.join('、')}</span>
+                </span>
+                {p.excerpt && <span class="post-pick-excerpt">{p.excerpt}</span>}
+              </span>
+            </label>
+            {p.shown && <a class="post-pick-open" href={`/${p.site}/${p.id}`} target="_blank" rel="noopener">本站页面</a>}
+          </li>
+        ))}
+      </ul>
+      <button type="submit" class="admin-btn">保存</button>
+    </form>
+  )}
+</Admin>
+
+<style>
+  .post-pick-date {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+    padding: .5rem 0;
+    font-size: .75rem;
+    color: var(--muted);
+    cursor: default;
+  }
+  .post-picks .post-pick-date input {
+    width: auto;
+    height: auto;
+    margin: 0;
+    font: inherit;
+    font-size: .8125rem;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: .375rem;
+    padding: .125rem .375rem;
+  }
+</style>

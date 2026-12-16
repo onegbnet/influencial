@@ -1,0 +1,152 @@
+---
+// 后台「统计」的「项目展示与点击」（所有者 2026-11-24 要的）：首页每次选中展示一个项目记一次（展示），点进详情是访问统计里那一页的访问（进入详情）。
+// 数据在 ognb（visits.py 的 impression_stats）；时间范围用 ?days=（1、7、30、90），种类用 ?kind=。统计只看后台所在的这个站（预览站、正式站分开）。
+// 展示不算自动化浏览器（页面脚本认出的）、不算标了不统计的设备；「换一批」（logo，或某一栏的「更多」）换出来的也算展示，另列一列。点进详情按卡片链到的本站地址找访问，
+// 「来自首页」是其中来源是本站首页的。点进率 = 来自首页的访问 ÷ 展示。
+import When from '../../components/When.astro';
+import Admin from '../../layouts/Admin.astro';
+import { adminImpressions } from '../../lib/admin';
+
+const KIND_LABEL: Record<string, string> = {
+  weibo: '微博语录', thought: '知乎摘录', wordpress: 'WordPress', wiki: '维基', zhihu: '知乎回答', wechat: '公众号',
+  douban_review: '豆瓣评论', instagram: 'Instagram', piwigo: '照片', commons: 'Wikimedia Commons', video: '视频（B站、YouTube）', zvideo: '知乎视频', flickr: 'Flickr', book: '作品', github: 'GitHub 仓库',
+};
+// 更细的类型的叫法，按种类分（同一个词在不同种类里意思不同）；没列出的（WordPress 的站点、维基的分类）原样显示。
+const VARIANT_LABEL: Record<string, Record<string, string>> = {
+  zhihu: { latest: '最新', hot: '最火', random: '随机' },
+  douban_review: { book: '书评', movie: '影评', music: '乐评' },
+  instagram: { single: '单图', carousel: '组图', video: '视频' },
+  flickr: { photo: '照片', video: '视频' },
+  commons: { image: '图片', video: '视频' },
+  book: { list: '全部列出', featured: '代表作品' },
+  video: { bilibili: 'B站', youtube: 'YouTube' },
+};
+const variantName = (kind: string, v: string) => VARIANT_LABEL[kind]?.[v] ?? v;
+const variantText = (kind: string, v: Record<string, number> = {}) =>
+  Object.entries(v).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${variantName(kind, k)} ${n}`).join('、') || '—';
+const SCOPE_LABEL: Record<string, string> = { all: 'logo（整页）', thoughts: '思想的「更多」', updates: '动态的「更多」', media: '影像的「更多」' };
+const DAYS = [1, 7, 30, 90];
+const days = DAYS.includes(Number(Astro.url.searchParams.get('days'))) ? Number(Astro.url.searchParams.get('days')) : 7;
+const data = await adminImpressions(Astro.locals.runtime, Astro.url.hostname, days);
+const kinds = [...new Set((data?.items ?? []).map((i) => i.kind))];
+const kind = kinds.includes(Astro.url.searchParams.get('kind') ?? '') ? Astro.url.searchParams.get('kind')! : '';
+const items = (data?.items ?? []).filter((i) => !kind || i.kind === kind);
+const link = (d: number, k: string) => `/admin/stats-items?days=${d}${k ? `&kind=${encodeURIComponent(k)}` : ''}`;
+const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '—');
+const sum = (f: (i: (typeof items)[number]) => number) => items.reduce((n, i) => n + f(i), 0);
+---
+<Admin title="统计" active="stats" subtabs={[{ label: '访问', href: '/admin/stats', current: false }, { label: '项目展示与点击', href: '/admin/stats-items', current: true }, { label: '站外转发', href: '/admin/stats-forward', current: false }]}>
+  <h2>项目展示与点击</h2>
+  <p class="admin-hint">
+    <strong>展示</strong>：首页每次选中展示一个项目算一次（点 logo「换一批」或某一栏的「更多」换出来的也算，单独一列；作品栏列出的每一部都算）。
+    <strong>进入详情</strong>：这段时间里有人打开这个项目的详情页（卡片链到的地址）的次数，不论从哪来；<strong>来自首页</strong>是其中从本站首页点过去的。
+    点进率是来自首页的访问 ÷ 展示。自动化浏览器和标了不统计的设备不算。统计只看这个站（预览站、正式站分开）。
+  </p>
+  <div class="range">
+    {DAYS.map((d) => <a href={link(d, kind)} aria-current={d === days ? 'page' : undefined}>{d === 1 ? '24 小时' : `${d} 天`}</a>)}
+  </div>
+  {kinds.length > 1 && (
+    <div class="range kinds">
+      <a href={link(days, '')} aria-current={!kind ? 'page' : undefined}>全部</a>
+      {kinds.map((k) => <a href={link(days, k)} aria-current={k === kind ? 'page' : undefined}>{KIND_LABEL[k] ?? k}</a>)}
+    </div>
+  )}
+  {data === null ? (
+    <p class="admin-alert admin-alert-strong">连不上 ognb，读不到展示统计。</p>
+  ) : items.length === 0 ? (
+    <p class="admin-alert">这段时间还没有展示记录。首页有人打开（不是自动化浏览器）以后，这里就会有。</p>
+  ) : (
+    <div class="admin-table items">
+      <table>
+        <thead>
+          <tr><th>项目</th><th>种类</th><th>具体类型</th><th>展示</th><th>其中换一批</th><th>访客会话</th><th>进入详情</th><th>来自首页</th><th>点进率</th></tr>
+        </thead>
+        <tbody>
+          {items.map((i) => (
+            <tr>
+              <td class="title">{i.href ? <a href={i.href} target="_blank" rel="noopener">{i.label || i.id}</a> : (i.label || i.id)}</td>
+              <td class="admin-nowrap" data-label="种类">{KIND_LABEL[i.kind] ?? i.kind}</td>
+              <td data-label="具体类型">{variantText(i.kind, i.variants)}</td>
+              <td class="num" data-label="展示">{i.impressions}</td>
+              <td class="num" data-label="换一批">{i.refreshed}</td>
+              <td class="num" data-label="访客会话">{i.sessions}</td>
+              <td class="num" data-label="进入详情">{i.visits}</td>
+              <td class="num" data-label="来自首页">{i.from_home}</td>
+              <td class="num" data-label="点进率">{pct(i.from_home, i.impressions)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr><th colspan="3">合计（{items.length} 个项目）</th><th class="num">{sum((i) => i.impressions)}</th><th class="num">{sum((i) => i.refreshed)}</th><th></th>
+              <th class="num">{sum((i) => i.visits)}</th><th class="num">{sum((i) => i.from_home)}</th><th class="num">{pct(sum((i) => i.from_home), sum((i) => i.impressions))}</th></tr>
+        </tfoot>
+      </table>
+    </div>
+  )}
+
+  {data && (data.refreshes?.length ?? 0) > 0 && (
+    <>
+      <h2>换一批</h2>
+      <p class="admin-hint">点首页的 logo 或某一栏的「更多」就地换卡片。上面选的种类不影响这一节。</p>
+      <div class="admin-table">
+        <table>
+          <thead><tr><th>点的哪里</th><th>次数</th><th>访客会话</th></tr></thead>
+          <tbody>
+            {data.refreshes.map((r) => <tr><td>{SCOPE_LABEL[r.scope] ?? r.scope}</td><td>{r.times}</td><td>{r.sessions}</td></tr>)}
+          </tbody>
+        </table>
+      </div>
+      <h2>最近的 {data.recent_refreshes.length} 次换出了什么</h2>
+      <ul class="refresh-list">
+        {data.recent_refreshes.map((r) => (
+          <li>
+            <details>
+              <summary>
+                <span class="admin-nowrap"><When at={r.at} form="minute" /></span>
+                <strong>{SCOPE_LABEL[r.scope] ?? r.scope}</strong>
+                <span class="refresh-meta">访客 {r.session} · {r.cards.length} 张</span>
+              </summary>
+              <ol>
+                {r.cards.map((c) => (
+                  <li>
+                    <span class="refresh-meta">{KIND_LABEL[c.kind] ?? c.kind}{c.variant && ` · ${variantName(c.kind, c.variant)}`}</span>
+                    {c.href ? <a href={c.href} target="_blank" rel="noopener">{c.label}</a> : c.label}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+</Admin>
+
+<style is:global>
+  .admin .range { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0 0 .75rem; }
+  .admin .range a {
+    padding: .25rem .75rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    font-size: .8125rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .admin .range a:hover,
+  .admin .range a:focus-visible { color: var(--ink); border-color: var(--ink); }
+  .admin .range a[aria-current='page'] { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
+  .admin .items .title { min-width: 12rem; overflow-wrap: anywhere; }
+  .admin .items .title a { color: var(--fg); text-decoration: none; }
+  .admin .items .title a:hover,
+  .admin .items .title a:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
+  .admin .items .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .admin .items th.num { text-align: right; }
+  .admin .items tfoot th { border-top: 1px solid var(--rule); border-bottom: 0; }
+  .admin .refresh-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: .625rem; font-size: .875rem; }
+  .admin .refresh-list > li + li { border-top: 1px solid var(--rule); }
+  .admin .refresh-list summary { display: flex; flex-wrap: wrap; gap: .25rem .875rem; padding: .625rem .875rem; cursor: pointer; }
+  .admin .refresh-list ol { margin: 0; padding: 0 .875rem .75rem 2.25rem; }
+  .admin .refresh-list ol li { overflow-wrap: anywhere; }
+  .admin .refresh-list a { color: var(--fg); }
+  .admin .refresh-meta { color: var(--muted); margin-right: .5rem; }
+</style>

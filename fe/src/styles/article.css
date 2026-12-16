@@ -1,0 +1,139 @@
+/* 文章页（pages/[site]/[...path].astro）、维基条目页（pages/wiki/[...title].astro）的正文，和站点的文章列表（pages/[site]/index.astro）。
+   正文是 WordPress、维基渲染出来的 HTML（ognb 整理过，颜色和字体去掉了），这里只给通用的排版：段落、标题、图、表格、引用、列表、脚注，
+   纯黑白灰，跟全站一样层次靠字重、间距和灰阶。三个页面各自在 frontmatter 里 import 这个文件。 */
+.prose {
+  overflow-wrap: anywhere;
+}
+.prose > :first-child { margin-top: 0; }
+.prose p,
+.prose ul,
+.prose ol,
+.prose blockquote,
+.prose figure,
+.prose pre,
+.prose table {
+  margin: 0 0 1.1em;
+}
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  margin: 1.8em 0 .6em;
+  line-height: 1.4;
+  font-weight: 700;
+}
+.prose h2 { font-size: 1.25rem; }
+.prose h3 { font-size: 1.0625rem; }
+.prose h4,
+.prose h5,
+.prose h6 { font-size: 1rem; }
+.prose a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: .2em;
+}
+.prose a:hover,
+.prose a:focus-visible { text-decoration-color: currentColor; }
+.prose ul,
+.prose ol { padding-inline-start: 1.5em; }
+.prose li + li { margin-top: .25em; }
+.prose blockquote {
+  padding-inline-start: 1em;
+  border-inline-start: 3px solid var(--rule);
+  color: var(--muted);
+}
+.prose img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+.prose figure { margin-left: 0; margin-right: 0; }
+.prose figcaption,
+.prose .wp-caption-text {
+  margin-top: .375rem;
+  font-size: .8125rem;
+  color: var(--muted);
+}
+.prose .aligncenter { display: block; margin-left: auto; margin-right: auto; text-align: center; }
+.prose pre {
+  padding: .75rem 1rem;
+  overflow-x: auto;
+  background: var(--ink-soft);
+  border-radius: .375rem;
+  font-size: .875rem;
+  white-space: pre-wrap;
+}
+.prose hr {
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+/* 表格（WordPress 的 TablePress、维基的表格）：窄屏上整张表横向滚动，不把正文栏撑宽。 */
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: .875rem;
+}
+.prose th,
+.prose td {
+  padding: .375rem .625rem;
+  border: 1px solid var(--rule);
+  text-align: inherit;
+  vertical-align: top;
+}
+.prose th,
+.prose .tablepress thead td { font-weight: 600; background: var(--ink-soft); }
+.prose .tablepress-table-name { font-weight: 600; margin-bottom: .5em; }
+.prose sup { line-height: 0; }
+.prose .references { font-size: .8125rem; color: var(--muted); }
+
+/* 文章页标题下面一行是站点、分类、标签，维基条目页正文下面一行是分类，灰色小字。 */
+.article-meta {
+  margin: 2rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  font-size: .8125rem;
+  color: var(--muted);
+}
+.article-meta a { color: inherit; }
+/* 在标题下面、正文上面时：不要上边线，跟正文隔开一点。 */
+.article-meta-top {
+  margin: 0 0 1.5rem;
+  padding-top: 0;
+  border-top: 0;
+}
+.article-note { color: var(--muted); }
+
+/* 站点的文章列表：一篇一行，顶行照卡片规范（左边日期、右边来源），整行可点。 */
+.post-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.post-list li + li { border-top: 1px solid var(--rule); }
+.post-list a {
+  display: block;
+  padding: 1rem 0;
+  color: var(--fg);
+  text-decoration: none;
+}
+.post-list-title {
+  display: block;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.post-list a:hover .post-list-title,
+.post-list a:focus-visible .post-list-title { text-decoration: underline; text-underline-offset: .2em; }
+.post-list-excerpt {
+  margin: .25rem 0 0;
+  font-size: .875rem;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}

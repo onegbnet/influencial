@@ -1,0 +1,38 @@
+---
+// 照片页、相册页大图下面那一行（所有者要的）：左边是这张照片的标签、相册里有几张照片（默认插槽），右边是只有图标的操作，
+// 悬停显示文字，从左到右（顺序是所有者定的）：随机影像（另一张照片、另一本相册，pages/photo/random.ts、pages/album/random.ts）、
+// 拍摄地点（有 GPS 的照片，去地图）、授权协议（CC 图标，去协议页）。后两个在新窗口打开、不显示跳转页（所有者定的），链接是 /to/… 由服务端直接 302，点击照样进访问统计。
+// 看大图不放按钮（所有者定的），点大图就是。
+// 紧跟在大图后面放，给了 big（就是那张大图）就跟它一样宽、左右边和它对齐（styles/media.css 的 .photo-bar-row）；没有大图就占满正文栏。
+import Icon from './Icon.astro';
+import { bigImageStyle, type FlickrBigImage } from '../lib/ognb';
+
+interface Props {
+  big?: FlickrBigImage | null;
+  place?: { href: string; label: string };
+  license?: { href: string; label: string };
+  random: { href: string; label: string };
+}
+
+const { big, place, license, random } = Astro.props;
+---
+<div class={big ? 'photo-bar-row' : undefined} style={big ? bigImageStyle(big) : undefined}>
+  <div class="photo-bar">
+    <div class="photo-bar-info"><slot /></div>
+    <div class="photo-bar-actions">
+      <a class="photo-action" href={random.href} rel="nofollow" title={random.label} aria-label={random.label}>
+        <Icon name="lucide:dice-3" />
+      </a>
+      {place && (
+        <a class="photo-action" href={place.href} target="_blank" rel="nofollow noopener" title={place.label} aria-label={place.label}>
+          <Icon name="lucide:map-pin" />
+        </a>
+      )}
+      {license && (
+        <a class="photo-action" href={license.href} target="_blank" rel="license noopener" title={license.label} aria-label={license.label}>
+          <Icon name="brand:creativecommons" />
+        </a>
+      )}
+    </div>
+  </div>
+</div>

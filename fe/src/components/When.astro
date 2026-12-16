@@ -1,0 +1,16 @@
+---
+// 一个时刻：先按北京时间写出，页面脚本（public/local-time.js）按浏览器时区改写。at 只有日期时原样写。
+import { beijingDate, isInstant } from '../lib/ognb';
+
+interface Props {
+  at: string;
+  // md 是月-日，minute 到分钟；不写是年-月-日。
+  form?: 'md' | 'minute';
+}
+
+const { at, form } = Astro.props;
+const instant = isInstant(at);
+const beijing = instant ? new Date(Date.parse(at) + 8 * 3600 * 1000).toISOString() : '';
+const text = !instant ? at : form === 'md' ? beijingDate(at).slice(5) : form === 'minute' ? beijing.slice(0, 16).replace('T', ' ') : beijingDate(at);
+---
+{instant ? <time datetime={at} data-at={at} data-form={form}>{text}</time> : text}

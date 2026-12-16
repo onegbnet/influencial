@@ -1,0 +1,15 @@
+# 只给真正的静态资源兜底（比如 /_astro/* 下的构建产物本身）——SSR 页面的 CSP
+# 由 src/middleware.ts 现场设置，这里只是保持一致，别让两处的策略字符串各写各的。
+# style-src 要带 'self'：Astro 会把跨页共用的样式拆成外链 .css 文件，
+# 只有 'unsafe-inline' 挡不住这类文件（真实撞过一次，见 middleware.ts 里的注释）。
+/*
+  Content-Security-Policy: default-src 'none'; media-src 'self'; script-src https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://jsd.onmicrosoft.cn 'self'; connect-src 'self' https://cloudflareinsights.com; style-src 'unsafe-inline' 'self' https://cdn.jsdelivr.net https://jsd.onmicrosoft.cn; img-src 'self' data: https://cdn.jsdelivr.net https://jsd.onmicrosoft.cn; frame-src https://player.bilibili.com https://www.bilibili.com/blackboard/ https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# 预览站（*.pages.dev）的静态文件也不给搜索引擎收录（页面和接口的在 src/middleware.ts 里加）。
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex, nofollow
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex, nofollow

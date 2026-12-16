@@ -1,0 +1,32 @@
+---
+// 绑定对话框的 Telegram 机器人：打开这一页就向抓取进程要一个一次性的绑定链接（经 ognb 转话，见 lib/admin.ts），
+// 所有者点开它在 Telegram 里打开机器人、按 Start，机器人收到链接里的暗号就记下他的帐号（be/app/telegram.py），
+// 从那以后访客的消息转给他、只认他的回复。链接 10 分钟内有效、只能用一次，过期了刷新这一页再要一个。
+// 有的 Telegram 客户端不把链接里的暗号带给机器人，所以这里也写出暗号本身，直接发给机器人也能绑定。
+import Admin from '../../../layouts/Admin.astro';
+import { adminTelegramPair } from '../../../lib/admin';
+
+const pair = await adminTelegramPair(Astro.locals.runtime);
+---
+<Admin title="绑定 Telegram" active="dashboard">
+  <p class="admin-hint">点下面的按钮在 Telegram 里打开对话框的机器人，按「开始 / Start」，机器人回「绑定好了」就成了。链接 10 分钟内有效、只能用一次。</p>
+  {typeof pair === 'string' ? (
+    <>
+      <p class="admin-alert admin-alert-strong">要不到绑定链接：{pair}</p>
+      <p><a href="/admin/login/telegram">再试一次</a> · <a href="/admin#telegram-token">回仪表盘</a></p>
+    </>
+  ) : (
+    <>
+      <p><a class="admin-btn tg-open" href={pair.link} target="_blank" rel="noopener noreferrer">在 Telegram 里打开 @{pair.bot}</a></p>
+      <p class="admin-hint">手机上点它直接打开 Telegram App；电脑上先打开一个 Telegram 的网页，再点上面的「Start Bot」或「Open in Telegram」。</p>
+      <p class="admin-hint">按了 Start 机器人没回「绑定好了」：把下面这串绑定暗号直接发给 @{pair.bot}。</p>
+      <p><code class="tg-code">{pair.code}</code></p>
+      <p><a href="/admin/login/telegram">链接过期了，换一个</a> · <a href="/admin#telegram-token">回仪表盘</a>（绑好以后那里的状态一两分钟内变成「正常」）</p>
+    </>
+  )}
+</Admin>
+
+<style>
+  .tg-open { display: inline-block; color: var(--bg); text-decoration: none; }
+  .tg-code { user-select: all; overflow-wrap: anywhere; font-size: 1rem; }
+</style>

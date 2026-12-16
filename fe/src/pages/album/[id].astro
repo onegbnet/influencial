@@ -1,0 +1,102 @@
+---
+// 相册页：/album/{id}。按 id 的格式认数据源（lib/media.ts，照 IvyPress 的做法）：纯数字是 Flickr，8 位以内的是 Piwigo。
+// 认不出的格式、ognb 说没有、已经删了或设为不公开的相册也回 404。
+// 页面上（所有者定的）：相册名、更新日期和来源、封面大图（跟照片页的大图一样大）、描述、张数，下面是相册里全部照片的 75px 方块，
+// 不分页。点方块或封面，在相册页上面盖一层 PhotoSwipe 的浮层，从这一张起左右滑着看（public/media-lightbox.js）；浮层里每张照片
+// 上面是拍摄日期和来源、下面是标题，点照片进本站的照片页。没有脚本时方块和封面就是去照片页的链接。和照片页共用的样式在 styles/media.css。
+// 封面下面一行跟封面左右对齐（components/MediaBar.astro，所有者要的）：左边张数，右边是「随机相册」图标（随机去另一本相册）。
+import Icon from '../../components/Icon.astro';
+import Base from '../../layouts/Base.astro';
+import Lightbox from '../../components/Lightbox.astro';
+import MediaBar from '../../components/MediaBar.astro';
+import CollectionCard from '../../components/CollectionCard.astro';
+import { mediaSource } from '../../lib/media';
+import { piwigoId } from '../../lib/redirects';
+import { flickrAlbum, flickrBigImage, bigImageStyle, bigImageSizes, flickrImageSrc, flickrText, takenDate } from '../../lib/ognb';
+import { toLink } from '../../lib/to';
+import { isMainlandChina } from '../../lib/region';
+import '../../styles/media.css';
+const t = Astro.locals.t;
+
+const id = Astro.params.id ?? '';
+const notFound = () => new Response(`${Astro.locals.t('notFound.album')}\n`, { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const source = mediaSource(id);
+if (source !== 'flickr' && source !== 'piwigo') return notFound();
+const moved = source === 'flickr' ? piwigoId('albums', id) : null;
+if (moved) return Astro.redirect(`/album/${moved}`, 302);
+const album = await flickrAlbum(Astro.locals.runtime, Astro.url.origin, id);
+if (album === 'missing' || (album !== 'unavailable' && album.gone)) return notFound();
+if (album === 'unavailable') Astro.response.status = 503;
+
+const a = album === 'unavailable' ? null : album;
+const title = a ? flickrText(a.title) : '';
+const description = a ? flickrText(a.description) : '';
+// 封面就是相册的主照片；它在浮层里的位置，点封面从这一张开始看（主照片不公开就没有封面）。
+const cover = a?.primary && a.cover ? flickrBigImage(a.primary, a.cover) : null;
+const coverIndex = a ? a.photos.findIndex((p) => p.id === a.primary) : -1;
+// 去 Flickr 上看：页头日期、来源、标题那一块整块链过去（所有者定的）；大陆访客打不开 Flickr，那一块不是链接。
+const isMainland = isMainlandChina(Astro.locals.runtime?.cf?.country);
+---
+<Base title={`${title || t('album.fallback')} · ${t('site.name')}`} section="影像" heading={a ? title || t('album.fallback') : undefined} icon="album"
+      date={a ? a.updated_at : undefined} source={source} type="album"
+      href={a && source === 'flickr' && !isMainland ? toLink('flickr', 'album', a.id) : undefined} hrefTitle={t('view.onFlickr')}>
+  {cover && <meta slot="head" property="og:image" content={`${Astro.url.origin}${cover.src}`}>}
+  {!a ? (
+    <p class="media-note">{t('album.unavailable')}</p>
+  ) : (
+    <article class="album-page">
+      {cover && (
+        <figure class="photo-big" style={bigImageStyle(cover)}>
+          <a class="photo-big-link" href={`/photo/${a.primary}`} data-album-index={coverIndex >= 0 ? coverIndex : undefined}>
+            <img src={cover.src} srcset={cover.srcset} sizes={bigImageSizes(cover, '90vh')} width={cover.width} height={cover.height} alt={t('album.cover', { title })}>
+          </a>
+        </figure>
+      )}
+      <MediaBar big={cover} random={{ href: `/album/random?not=${a.id}`, label: t('album.random') }}>
+        <p class="album-summary">{t('album.photos', { n: a.photo_count })}{a.video_count > 0 && `${t('common.listSep')}${t('album.videos', { n: a.video_count })}`}</p>
+      </MediaBar>
+      {description && <p class="media-description">{description}</p>}
+
+      {a.photos.length === 0 ? (
+        <p class="media-note">{t(a.total === null ? 'album.pending' : 'album.none')}</p>
+      ) : (
+        <div class="album-thumbs">
+          {a.photos.map((p, i) => {
+            const sq = flickrImageSrc(p, 'sq');
+            // 浮层（PhotoSwipe）用的：大图的地址、srcset 和尺寸（跟照片页的大图同一套，最大到默认档），方块是方形裁切的，
+            // 拍摄日期和标题给浮层里照片上下那两行。
+            const big = flickrBigImage(p.id, p.sizes);
+            return (
+              <a class="album-thumb" href={`/photo/${p.id}`} data-album-index={i}
+                 data-pswp-src={big?.src ?? sq ?? undefined} data-pswp-srcset={big?.srcset || undefined}
+                 data-pswp-width={big?.width ?? 75} data-pswp-height={big?.height ?? 75} data-cropped="true"
+                 data-date={takenDate(p)} data-title={flickrText(p.title)} data-video={p.media === 'video' ? '' : undefined}>
+                {sq
+                  ? <img src={sq} width="75" height="75" alt={flickrText(p.title)} loading="lazy" decoding="async">
+                  : <span class="album-thumb-blank" aria-hidden="true"></span>}
+                {p.media === 'video' && <span class="media-play" aria-hidden="true"><Icon name="fill:play-fill" size={12} /></span>}
+              </a>
+            );
+          })}
+        </div>
+      )}
+
+
+      {a.collections && a.collections.length > 0 && (
+        <section class="album-collections">
+          <div class="block-head"><h2>{t('collection.inAlbums')}</h2></div>
+          <div class="album-cards">{a.collections.map((c) => <CollectionCard collection={c} />)}</div>
+        </section>
+      )}
+    </article>
+  )}
+
+  {a && a.photos.length > 0 && <Lightbox source={source} />}
+</Base>
+
+<style>
+  .album-collections {
+    margin-top: 2.5rem;
+  }
+  .album-summary { margin: 0; }
+</style>

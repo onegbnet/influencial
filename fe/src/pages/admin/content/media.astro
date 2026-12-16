@@ -1,0 +1,107 @@
+---
+// 后台「内容」的「影像」Tab。视频配对（所有者定的，照 IvyPress 的「视频平台映射表」）：同一个素材在 B站和 YouTube 上各一份，这里手工配对；
+// 配了对的，大陆访客看 B站那一份、境外访客看 YouTube 那一份（lib/ognb.ts 的 pickVideo）。对照表存在 ognb 里这个站点的库，
+// 正式站、预览站各配各的。每个 B站视频一行，从 YouTube 的视频里挑一个（或不配）；一个 YouTube 视频只能配一次。
+import When from '../../../components/When.astro';
+import Admin from '../../../layouts/Admin.astro';
+import { adminVideoPairs, adminSetVideoPairs } from '../../../lib/admin';
+import { bilibiliCoverSrc, beijingDate, formatDuration } from '../../../lib/ognb';
+
+let error: string | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const pairs = [...form.entries()]
+    .filter(([k, v]) => k.startsWith('yt:') && typeof v === 'string' && v)
+    .map(([k, v]) => ({ bilibili: k.slice(3), youtube: String(v) }));
+  error = await adminSetVideoPairs(Astro.locals.runtime, pairs);
+  // 存好了就跳回来（提交后刷新页面不会再提交一次）。
+  if (!error) return Astro.redirect('/admin/content/media?saved=1', 303);
+}
+const saved = Astro.url.searchParams.has('saved');
+const data = await adminVideoPairs(Astro.locals.runtime);
+const pairOf = new Map((data?.pairs ?? []).map((p) => [p.bilibili, p.youtube]));
+const paired = data?.pairs.length ?? 0;
+---
+<Admin title="内容" active="content" tab="media">
+  <h2>视频配对</h2>
+  <p class="admin-hint">同一个素材在 B站和 YouTube 上各传了一份的，在这里配成一对：大陆访客看 B站那一份，境外访客看 YouTube 那一份。没配的，只在 B站的大家都看 B站，只在 YouTube 的大陆访客看不到。首页的视频数据在边缘缓存 1 分钟，保存后最晚 1 分钟生效。</p>
+  {saved && <p class="admin-alert">已保存。</p>}
+  {error && <p class="admin-alert admin-alert-strong">没保存成：{error}</p>}
+  {!data ? (
+    <p class="admin-alert admin-alert-strong">连不上 ognb，读不到视频列表。</p>
+  ) : (
+    <>
+      <p class="admin-hint">B站 {data.bilibili.length} 个、YouTube {data.youtube.length} 个视频，已配 {paired} 对。</p>
+      {data.youtube.length === 0 && (
+        <p class="admin-alert">YouTube 的视频还没取到（要在 config.json 里填频道、在仪表盘的凭据里填 API key），下面先只有 B站的。</p>
+      )}
+      <form method="post">
+        <ul class="pair-list">
+          {data.bilibili.map((b) => {
+            const cover = bilibiliCoverSrc(b.cover, 320);
+            return (
+              <li>
+                {cover ? <img src={cover} width="320" height="200" alt="" loading="lazy"> : <span class="pair-blank" aria-hidden="true"></span>}
+                <span class="pair-text">
+                  <span class="pair-name">{b.title}</span>
+                  <span class="pair-meta"><When at={b.published_at} /> · {formatDuration(b.duration)} · {b.bvid}</span>
+                </span>
+                <select name={`yt:${b.bvid}`} aria-label={`${b.title} 配的 YouTube 视频`}>
+                  <option value="">（不配）</option>
+                  {data.youtube.map((y) => (
+                    <option value={y.id} selected={pairOf.get(b.bvid) === y.id} data-at={y.published_at} data-rest={` · ${formatDuration(y.duration)} · ${y.title}`}>
+                      {beijingDate(y.published_at)} · {formatDuration(y.duration)} · {y.title}
+                    </option>
+                  ))}
+                </select>
+              </li>
+            );
+          })}
+        </ul>
+        <button type="submit" class="admin-btn">保存</button>
+      </form>
+    </>
+  )}
+</Admin>
+
+<style>
+  .pair-list {
+    list-style: none;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: .625rem;
+  }
+  .pair-list li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: .5rem .875rem;
+    align-items: center;
+    padding: .625rem .875rem;
+  }
+  .pair-list li + li { border-top: 1px solid var(--rule); }
+  .pair-list img,
+  .pair-blank {
+    grid-row: span 2;
+    display: block;
+    width: 5.6rem;
+    height: 3.5rem;
+    border-radius: .25rem;
+    object-fit: cover;
+    background: var(--ink-soft);
+  }
+  .pair-text { display: flex; flex-direction: column; min-width: 0; }
+  .pair-name { font-weight: 600; }
+  .pair-meta { font-size: .8125rem; color: var(--muted); }
+  .pair-list select {
+    min-width: 0;
+    max-width: 100%;
+    font: inherit;
+    font-size: .875rem;
+    padding: .25rem .375rem;
+    border: 1px solid var(--rule);
+    border-radius: .375rem;
+    background: var(--bg);
+    color: var(--fg);
+  }
+</style>

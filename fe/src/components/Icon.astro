@@ -1,0 +1,36 @@
+---
+// 一个图标（清单和版本见 lib/icons.ts）：图形当 CSS 蒙版用，颜色就是文字色，悬停换色、深浅色都照常。
+// 给了 label 是有含义的图（读屏念它），tip 再加悬停提示；不给就是装饰。
+import { iconUrl, type IconName } from '../lib/icons';
+
+interface Props {
+  name: IconName;
+  // 边长（px），不给是 18；也可以由外层样式定。
+  size?: number;
+  label?: string;
+  tip?: boolean;
+  class?: string;
+  style?: string;
+}
+
+const { name, size, label, tip, class: cls, style } = Astro.props;
+const css = [`--icon: url(${iconUrl(Astro.locals.runtime?.cf, name)})`, size && `--icon-size: ${size}px`, style].filter(Boolean).join('; ');
+---
+<span class:list={['icon', cls]} style={css} role={label ? 'img' : undefined} aria-label={label} title={tip ? label : undefined} aria-hidden={label ? undefined : 'true'}></span>
+
+<style is:global>
+  .icon {
+    display: inline-block;
+    flex: none;
+    width: var(--icon-size, 18px);
+    height: var(--icon-size, 18px);
+    background-color: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  @media (forced-colors: active) {
+    .icon { background-color: CanvasText; }
+  }
+</style>

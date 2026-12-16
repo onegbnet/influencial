@@ -1,0 +1,54 @@
+---
+// 联邦中枢的首页（middleware.ts 把中枢主机名上的 / rewrite 到这里；直接访问 /hub 回 404）。
+// 现在只列出联邦里的各站；各站发来的帖子要等发射模块（spec/README.md）做好才有。
+// 开场那一行跟网站首页、内页同一个组件（logo 在左，右边放名字），各站的列表放在一块里，字样同网站上每栏的标题。
+import Base from '../layouts/Base.astro';
+import Intro from '../components/Intro.astro';
+import { HUB_SITES } from '../lib/hub';
+import instance from '../lib/instance';
+
+if (!Astro.locals.hub) {
+  return new Response(null, { status: 404 });
+}
+const t = Astro.locals.t;
+---
+<Base title={`${instance.hub.name} · ${t('hub.title')}`}>
+  <section class="block">
+    <Intro icon="hub">
+      <h1>{instance.hub.name}</h1>
+      <p class="hub-role">{t('hub.title')}</p>
+    </Intro>
+  </section>
+  <section class="block">
+    <div class="block-head"><h2>{t('hub.sites')}</h2></div>
+    <ul class="hub-sites">
+      {HUB_SITES.map((s) => (
+        <li><a href={`https://${s.host}/`}><span class="hub-site-name">{t(s.nameKey)}</span><span class="hub-site-host">{s.host}</span></a></li>
+      ))}
+    </ul>
+  </section>
+</Base>
+
+<style>
+  /* 名字下面那一行比名字淡（Intro 的文字默认是正文颜色）。 */
+  :global(.intro-text) .hub-role { color: var(--muted); }
+  .hub-sites {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .hub-sites li { border-bottom: 1px solid var(--rule); }
+  .hub-sites a {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .75rem 0;
+    text-decoration: none;
+  }
+  .hub-site-name { font-weight: 600; color: var(--fg); }
+  .hub-site-host { font-size: .875rem; color: var(--muted); }
+  .hub-sites a:hover .hub-site-name,
+  .hub-sites a:focus-visible .hub-site-name { color: var(--ink); }
+</style>

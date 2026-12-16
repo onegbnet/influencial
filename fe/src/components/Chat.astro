@@ -1,0 +1,312 @@
+---
+// 网站上的对话框（所有者 2026-11-27 要的）：从右侧浮动菜单的「对话」打开一个对话窗口（不能用时那一项是邮件链接）；访客在这里打字，
+// 不用 Telegram 帐号，消息经 ognb 的 Telegram 机器人转到所有者那里，所有者在 Telegram 里回复，回复出现在这个窗口里。不分地区。
+// 开始对话时先是一张表：名字、Email（都不强制，Email 下面注明只用来回复）和第一条消息，一起发（所有者 2026-11-28 要的）；开始过的直接接着聊。
+// 能对话时也可以「发邮件」（所有者 2026-12-11 要的）：顶栏的信封换成 Email 必填的表；没验证过的邮箱要先点验证链接。访客看到的是发了一封邮件；到所有者那里还是对话里的一条消息，回复同时发到邮箱。
+// 交互在 public/chat.js（经 /api/chat，见 lib/chat.ts）；没有 JavaScript 时整块不出现（hidden，脚本跑起来才去掉）。
+// 打开它的按钮在 layouts/Base.astro 的菜单里；配色只用 tokens.css 的黑白灰。
+// 窗口在桌面上出现在右下角，手机上铺满整屏。
+// 只在 ognb 说能用的时候放进页面（layouts/Base.astro 用 lib/ognb.ts 的 chatReady 判断）。
+import { isChinese } from '../i18n/index';
+import { brandUrl } from '../lib/brand';
+import Icon from './Icon.astro';
+const t = Astro.locals.t;
+// 脚本里要用的几句话经 data- 属性交给它；后端回的出错原因是中文，只给中文界面看。
+const zh = isChinese(Astro.locals.lang);
+---
+<div class="chat" data-chat hidden data-t-open={t('menu.chat')} data-t-close={t('chat.close')} data-t-too-fast={t('chat.tooFast')} data-t-failed={t('chat.failed')} data-t-invalid={t('chat.invalid')} data-t-title={t('chat.title')} data-t-mail={t('menu.mail')} data-t-send-mail={t('chat.sendMail')} data-t-verify={t('chat.verify')} data-t-clicked={t('chat.verifyClicked')} data-t-verify-sent={t('chat.verifySent')} data-t-verify-pending={t('chat.verifyPending')} data-t-mail-sent={t('chat.mailSent')} data-zh={zh ? '' : undefined}>
+  <div class="chat-panel" id="chat-panel" role="dialog" aria-labelledby="chat-title" data-mode="loading" hidden>
+    <div class="chat-head">
+      <img class="chat-avatar" src={brandUrl(Astro.locals.runtime?.cf, 'logo')} alt="" width="36" height="36" decoding="async" />
+      <div class="chat-title" id="chat-title">{t('chat.title')}</div>
+      <button type="button" class="chat-action chat-switch" aria-label={t('menu.mail')} title={t('menu.mail')}>
+        <Icon name="lucide:mail" class="chat-switch-mail" />
+        <Icon name="lucide:message-circle" class="chat-switch-chat" />
+      </button>
+      <button type="button" class="chat-action chat-close" aria-label={t('chat.collapse')} title={t('chat.collapse')}>
+        <Icon name="lucide:chevron-down" />
+      </button>
+    </div>
+
+    <form class="chat-start" hidden>
+      <label class="chat-field">
+        <span>{t('chat.name')}</span>
+        <input name="name" type="text" maxlength="50" autocomplete="name" />
+      </label>
+      <label class="chat-field">
+        <span data-for-chat>{t('chat.email')}</span>
+        <span data-for-mail hidden>{t('chat.mailAddress')}</span>
+        <input name="email" type="email" maxlength="254" autocomplete="email" inputmode="email" aria-describedby="chat-email-note" />
+        <small class="chat-note" id="chat-email-note">{t('chat.emailNote')}</small>
+      </label>
+      <label class="chat-field">
+        <span>{t('chat.message')}</span>
+        <textarea name="text" rows="4" maxlength="1000" required></textarea>
+      </label>
+      <p class="chat-error" role="alert" hidden></p>
+      <p class="chat-hint" role="status" hidden></p>
+      <button type="button" class="chat-resend" hidden>{t('chat.resend')}</button>
+      <button type="submit" class="chat-submit">
+        <span data-for-chat>{t('chat.start')}</span>
+        <span data-for-mail hidden>{t('chat.sendMail')}</span>
+      </button>
+    </form>
+
+    <div class="chat-thread" hidden>
+      <ol class="chat-log" aria-live="polite"></ol>
+      <p class="chat-error" role="alert" hidden></p>
+      <form class="chat-form">
+        <textarea name="text" rows="1" maxlength="1000" placeholder={t('chat.placeholder')} aria-label={t('chat.message')} autocomplete="off"></textarea>
+        <button type="submit" class="chat-send" aria-label={t('chat.send')} title={t('chat.send')}>
+          <Icon name="lucide:arrow-up" />
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+<script type="module" src="/chat.js"></script>
+
+<style>
+  .chat {
+    position: fixed;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    /* 盖在右侧浮动菜单（400）上面：展开的窗口够高时会挡住它。 */
+    z-index: 410;
+  }
+  .chat-panel {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: min(23rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--rule);
+    border-radius: .75rem;
+    background: var(--bg);
+    box-shadow: 0 .5rem 2rem rgb(0 0 0 / .12);
+    overflow: hidden;
+  }
+  .chat-panel[hidden] { display: none; }
+  /* 聊起来以后窗口定高，消息在里面滚；填表时多高是多高。 */
+  .chat-panel[data-mode="thread"] { height: min(32rem, calc(100dvh - 2rem)); }
+
+  .chat-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    padding: .625rem .625rem .625rem .875rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .chat-avatar {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    object-fit: contain;
+  }
+  .chat-title {
+    flex: 1;
+    min-width: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  /* 顶栏右边只有图标的两个操作：发邮件（写信时换成回对话）、收起。 */
+  .chat-action {
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .chat-action:hover,
+  .chat-action:focus-visible { color: var(--ink); background: var(--ink-soft); }
+
+  .chat-panel:not([data-mode="mail"]) :global(.chat-switch-chat),
+  .chat-panel[data-mode="mail"] :global(.chat-switch-mail) { display: none; }
+
+  .chat-hint {
+    margin: 0;
+    font-size: .8125rem;
+    color: var(--fg);
+  }
+  .chat-hint[hidden] { display: none; }
+
+  /* 重新发送验证链接：写在提示下面的一个文字链接样子的按钮。 */
+  .chat-resend {
+    align-self: flex-start;
+    margin-top: -.375rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: .8125rem;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .chat-resend[hidden] { display: none; }
+  .chat-resend:disabled { opacity: .5; cursor: default; }
+
+  .chat-start {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    margin: 0;
+    padding: 1rem .875rem .875rem;
+    overflow-y: auto;
+  }
+  .chat-start[hidden] { display: none; }
+  .chat-field {
+    display: flex;
+    flex-direction: column;
+    gap: .3rem;
+  }
+  .chat-field span,
+  .chat-note {
+    font-size: .8125rem;
+    color: var(--muted);
+  }
+  .chat-field input,
+  .chat-field textarea,
+  .chat-form textarea {
+    margin: 0;
+    padding: .45rem .75rem;
+    border: 1px solid var(--rule);
+    border-radius: .5rem;
+    background: var(--bg);
+    color: var(--fg);
+    /* 16px：iOS 上字小于这个，点进输入框会把整页放大。 */
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .chat-field textarea { resize: none; min-height: 5.5rem; }
+  .chat-field input:focus,
+  .chat-field textarea:focus,
+  .chat-form textarea:focus { outline: none; border-color: var(--muted); }
+  .chat-submit {
+    margin-top: .25rem;
+    padding: .6rem 1rem;
+    border: 0;
+    border-radius: .5rem;
+    background: var(--ink);
+    color: var(--bg);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chat-submit:disabled { opacity: .5; cursor: default; }
+
+  .chat-thread {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .chat-thread[hidden] { display: none; }
+  .chat-log {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    padding: .875rem .875rem .5rem;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: .375rem;
+  }
+  .chat-log :global(.chat-msg) {
+    max-width: 85%;
+    padding: .4rem .75rem;
+    border-radius: 1rem;
+    font-size: .9375rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .chat-log :global(.chat-msg.me) { align-self: flex-end; background: var(--ink); color: var(--bg); border-bottom-right-radius: .25rem; }
+  .chat-log :global(.chat-msg.owner) { align-self: flex-start; background: var(--ink-soft); color: var(--fg); border-bottom-left-radius: .25rem; }
+  .chat-log :global(.chat-msg.pending) { opacity: .5; }
+  .chat-log :global(.chat-time) {
+    align-self: center;
+    margin: .5rem 0 .125rem;
+    font-size: .75rem;
+    color: var(--muted);
+  }
+
+  .chat-error {
+    margin: 0;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .chat-thread .chat-error { padding: .25rem .875rem .375rem; }
+  .chat-error[hidden] { display: none; }
+
+  .chat-form {
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    gap: .5rem;
+    margin: 0;
+    padding: .625rem;
+    border-top: 1px solid var(--rule);
+  }
+  .chat-form textarea {
+    flex: 1;
+    min-width: 0;
+    max-height: 8rem;
+    border-radius: 1.125rem;
+    resize: none;
+  }
+  .chat-send {
+    flex: none;
+    width: 2.375rem;
+    height: 2.375rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--bg);
+    cursor: pointer;
+  }
+  .chat-send:disabled { opacity: .35; cursor: default; }
+
+  /* 手机上铺满整屏（窗口自己的「收起」在右上角）。 */
+  @media (max-width: 30rem) {
+    .chat-panel,
+    .chat-panel[data-mode="thread"] {
+      position: fixed;
+      inset: 0;
+      width: auto;
+      height: 100dvh;
+      max-height: none;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+  }
+
+  /* 从右往左的语言：菜单在左边，对话窗口也出现在左下角。 */
+  :global([dir="rtl"]) .chat { right: auto; left: max(1rem, env(safe-area-inset-left)); }
+  :global([dir="rtl"]) .chat-panel { right: auto; left: 0; }
+
+  @media print {
+    .chat { display: none; }
+  }
+</style>

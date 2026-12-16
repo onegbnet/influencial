@@ -1,0 +1,353 @@
+---
+// 后台（/admin）的外壳，排法参考 logflare 的后台：左边一条侧边栏（站名、导航、明暗切换、退出），右边是页面内容；
+// 手机上侧边栏变成顶上一行。配色、字体沿用首页（Base.astro 的 bare 模式只给共用的 <head> 和配色）。
+// 进到这里之前已经过了门锁（middleware.ts）。明暗切换跟首页同一个 ccs theme 模块，写的是同一个 cookie。
+// 导航（所有者定的）：「内容」管首页各栏目的内容，按栏目分 Tab（页面在 pages/admin/content/）；全站的系统设置另放「设置」，
+// 现在还没有这样的设置，所以没有这一项。
+import instance from '../lib/instance';
+import { brandUrl } from '../lib/brand';
+import ThemeIcon from '../components/ThemeIcon.astro';
+import Base from './Base.astro';
+import ccsPin from '../../ccs-pin.json';
+import { jsdelivrHost } from '../lib/cdn';
+
+type ContentTab = 'thoughts' | 'updates' | 'media' | 'works' | 'interests';
+
+interface Props {
+  title: string;
+  active: 'dashboard' | 'content' | 'stats';
+  // 「内容」下的哪个 Tab。
+  tab?: ContentTab;
+  // Tab 里再分的下级 Tab（比如「思想」的「知乎回答查询」「已选的摘录」）。
+  subtabs?: { label: string; href: string; current: boolean }[];
+}
+const { title, active, tab, subtabs } = Astro.props;
+const CCS = `https://${jsdelivrHost(Astro.locals.runtime?.cf)}/gh/onegbnet/ccs@${ccsPin.ccs}`;
+const NAV = [
+  { key: 'dashboard', href: '/admin', label: '仪表盘' },
+  { key: 'content', href: '/admin/content/thoughts', label: '内容' },
+  { key: 'stats', href: '/admin/stats', label: '统计' },
+] as const;
+// Tab 名就是首页的栏目名，顺序跟首页一样。
+const TABS: { key: ContentTab; href: string; label: string }[] = [
+  { key: 'thoughts', href: '/admin/content/thoughts', label: '思想' },
+  { key: 'updates', href: '/admin/content/updates', label: '动态' },
+  { key: 'media', href: '/admin/content/media', label: '影像' },
+  { key: 'works', href: '/admin/content/works', label: '作品' },
+  { key: 'interests', href: '/admin/content/interests', label: '兴趣' },
+];
+const tabLabel = TABS.find((t) => t.key === tab)?.label;
+---
+<Base title={`${tabLabel ? `${tabLabel} · ` : ''}${title} · 后台 · ${instance.adminName}`} bare>
+  <meta slot="head" name="robots" content="noindex, nofollow">
+  <div class="admin">
+    <aside class="admin-side">
+      <a class="admin-brand" href="/admin">
+        <img src={brandUrl(Astro.locals.runtime?.cf, 'logo')} width="838" height="838" alt="">
+        <span>{instance.adminName}<small>后台</small></span>
+      </a>
+      <nav class="admin-nav">
+        {NAV.map((n) => <a href={n.href} aria-current={active === n.key ? 'page' : undefined}>{n.label}</a>)}
+        <a href="/" target="_blank" rel="noopener">查看网站 ↗</a>
+      </nav>
+      <div class="admin-side-foot">
+        <button type="button" id="themeToggle" data-static-icon class="admin-icon-btn" title="切换深浅色" aria-label="切换深浅色"><ThemeIcon /></button>
+        <form method="post" action="/admin/logout"><button type="submit" class="admin-link-btn">退出</button></form>
+      </div>
+    </aside>
+    <main class="admin-main">
+      <h1 class="admin-title">{title}</h1>
+      {active === 'content' && (
+        <nav class="admin-tabs" aria-label="栏目">
+          {TABS.map((t) => <a href={t.href} aria-current={tab === t.key ? 'page' : undefined}>{t.label}</a>)}
+        </nav>
+      )}
+      {subtabs && (
+        <nav class="admin-subtabs" aria-label={tabLabel}>
+          {subtabs.map((s) => <a href={s.href} aria-current={s.current ? 'page' : undefined}>{s.label}</a>)}
+        </nav>
+      )}
+      <slot />
+    </main>
+  </div>
+  <script type="module" src={`${CCS}/theme/client.min.js`} defer></script>
+  <script type="module" src="/local-time.js"></script>
+</Base>
+
+<style>
+  .admin {
+    display: flex;
+    min-height: 100vh;
+  }
+  .admin-side {
+    flex: none;
+    width: 13rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding: 1.5rem 1rem;
+    background: var(--ink-soft);
+    border-right: 1px solid var(--rule);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+  .admin-brand {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    padding: 0 .5rem;
+    text-decoration: none;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .admin-brand img { width: 2.5rem; height: 2.5rem; flex: none; }
+  .admin-brand small {
+    display: block;
+    font-size: .75rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .admin-nav {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+  }
+  .admin-nav a {
+    padding: .5rem .625rem;
+    border-radius: .375rem;
+    font-size: .9375rem;
+    text-decoration: none;
+    color: var(--muted);
+  }
+  .admin-nav a:hover,
+  .admin-nav a:focus-visible { color: var(--ink); background: var(--ink-soft); }
+  .admin-nav a[aria-current='page'] { color: var(--ink); font-weight: 600; background: var(--ink-soft); }
+  .admin-side-foot {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 .5rem;
+  }
+  .admin-side-foot form { margin: 0; }
+  .admin-icon-btn,
+  .admin-link-btn {
+    background: none;
+    border: 0;
+    padding: .25rem;
+    font: inherit;
+    font-size: .875rem;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .admin-link-btn:hover,
+  .admin-link-btn:focus-visible { color: var(--ink); text-decoration: underline; }
+  .admin-main {
+    flex: 1;
+    min-width: 0;
+    max-width: 60rem;
+    margin: 0;
+    padding: 2rem 2.5rem 4rem;
+  }
+  /* 「内容」下按栏目分的 Tab：跟统计页卡片里的 Tab 一样，底下一条线，当前那个加粗、下面画一道。 */
+  /* 底下那条分隔线画成内阴影，选中页签的下划线盖在它上面：不用负边距压线，横向滚动的容器就不会因为多出的 1px 冒出竖向滚动条。 */
+  .admin-tabs {
+    display: flex;
+    gap: .25rem;
+    margin: -.5rem 0 1.5rem;
+    box-shadow: inset 0 -1px var(--rule);
+    overflow-x: auto;
+  }
+  .admin-tabs a {
+    padding: .5rem .875rem;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .admin-tabs a:hover,
+  .admin-tabs a:focus-visible { color: var(--ink); }
+  .admin-tabs a[aria-current='page'] { color: var(--fg); font-weight: 600; border-bottom-color: var(--ink); }
+  /* 下级 Tab 画成一排小圆角按钮，跟上面一级的下划线页签分开；选中的跟统计页的切换按钮一样是实心的。 */
+  .admin-subtabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+    margin: -.25rem 0 1.25rem;
+  }
+  .admin-subtabs a {
+    padding: .3rem .875rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: .875rem;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .admin-subtabs a:hover,
+  .admin-subtabs a:focus-visible { color: var(--ink); border-color: var(--ink); }
+  .admin-subtabs a[aria-current='page'] { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
+  .admin-title {
+    margin: 0 0 1.5rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  @media (max-width: 48rem) {
+    .admin { flex-direction: column; }
+    .admin-side {
+      width: auto;
+      height: auto;
+      position: static;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .5rem 1rem;
+      padding: .75rem 1rem;
+      border-right: 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .admin-brand { padding: 0; }
+    .admin-brand img { width: 2rem; height: 2rem; }
+    .admin-nav { flex-direction: row; flex-wrap: wrap; order: 3; width: 100%; }
+    .admin-side-foot { margin: 0 0 0 auto; gap: .75rem; padding: 0; }
+    .admin-main { padding: 1.5rem 1rem 3rem; }
+  }
+</style>
+
+<!-- 各后台页面共用的部件（数字卡片、表格、提示、表单行），给 slot 里的内容用，所以要 is:global（见 CLAUDE.md 的技术坑），
+     都挂在 .admin 下面，不影响首页。 -->
+<style is:global>
+  .admin h2 {
+    margin: 2rem 0 .75rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+  .admin .admin-tabs + h2,
+  .admin .admin-subtabs + h2 { margin-top: 0; }
+  .admin .admin-hint {
+    margin: 0 0 1rem;
+    font-size: .875rem;
+    color: var(--muted);
+  }
+  .admin .admin-alert {
+    margin: 0 0 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--rule);
+    border-radius: .5rem;
+    font-size: .9375rem;
+  }
+  .admin .admin-alert-strong {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+  .admin .admin-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 1rem;
+  }
+  .admin .admin-card {
+    padding: 1.25rem;
+    border: 1px solid var(--rule);
+    border-radius: .625rem;
+    background: var(--bg);
+  }
+  .admin .admin-card-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .admin .admin-card-label { font-size: .875rem; font-weight: 600; }
+  .admin .admin-card-note { font-size: .8125rem; color: var(--muted); }
+  .admin .admin-table {
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: .625rem;
+  }
+  .admin .admin-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .875rem;
+  }
+  .admin .admin-table th,
+  .admin .admin-table td {
+    padding: .625rem .875rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--rule);
+  }
+  .admin .admin-table tr:last-child td { border-bottom: 0; }
+  .admin .admin-table th { font-weight: 600; background: var(--ink-soft); white-space: nowrap; }
+  .admin .admin-nowrap { white-space: nowrap; }
+  .admin .admin-badge {
+    display: inline-block;
+    padding: .05rem .5rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    font-size: .75rem;
+    white-space: nowrap;
+  }
+  .admin .admin-badge-strong { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .admin .admin-btn {
+    padding: .5rem 1.25rem;
+    border: 1px solid var(--ink);
+    border-radius: .375rem;
+    background: var(--ink);
+    color: var(--bg);
+    font: inherit;
+    font-size: .9375rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .admin .admin-btn:hover,
+  .admin .admin-btn:focus-visible { opacity: .85; }
+  /* 勾选列表：「内容」里一行一项、左边勾选框（动态、兴趣两个 Tab 共用）；不能勾的项用 .post-pick-static 代替 label。 */
+  .admin .post-picks {
+    list-style: none;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: .625rem;
+  }
+  .admin .post-picks li {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+  }
+  .admin .post-picks li + li { border-top: 1px solid var(--rule); }
+  .admin .post-picks li:hover { background: var(--ink-soft); }
+  .admin .post-picks label,
+  .admin .post-pick-static {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: .875rem;
+    padding: .625rem .875rem;
+    cursor: pointer;
+  }
+  .admin .post-pick-static { cursor: default; }
+  .admin .post-picks input { width: 1.125rem; height: 1.125rem; margin: .125rem 0 0; accent-color: var(--ink); flex: none; }
+  .admin .post-pick-text { display: flex; flex-direction: column; gap: .125rem; min-width: 0; }
+  .admin .post-pick-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .75rem; }
+  .admin .post-pick-title { font-weight: 600; }
+  .admin .post-pick-meta { font-size: .8125rem; color: var(--muted); }
+  .admin .post-pick-excerpt {
+    font-size: .875rem;
+    color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .admin .post-pick-open {
+    flex: none;
+    padding: .625rem .875rem .625rem 0;
+    font-size: .8125rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .admin .post-pick-open:hover,
+  .admin .post-pick-open:focus-visible { color: var(--ink); }
+</style>

@@ -1,0 +1,686 @@
+---
+import instance from '../lib/instance';
+import { dirOf } from '../i18n/index';
+import When from '../components/When.astro';
+import Icon from '../components/Icon.astro';
+import Base from '../layouts/Base.astro';
+import Intro from '../components/Intro.astro';
+import MetaRow from '../components/MetaRow.astro';
+import { impressionVisit, impressionPayload, visitPayload, type ImpressionItem } from '../lib/visit';
+import { toLink, DOUBAN_PERSONAGE, GITHUB_ORG } from '../lib/to';
+import { cleanWeibo, cleanSummary, photoSource, ognbFetch, MEDIA_KIND_LABEL, type PoolKind, type DoubanReviewKind, type MediaKind } from '../lib/ognb';
+import { homeOutputs, sectionItems, sectionOutputs, rawOf, imageOf, pickVariant, type OneItem, type OneImage, type OneLink } from '../lib/one';
+import type { Source } from '../lib/sources';
+
+// 首页各栏挑哪些，由 ognb 的 /v1/home 每次请求现场选（be/app/home.py，挑法是 config.json 的 home.sections，都是所有者定的；
+// 所有者 2026-12-15 定的：选取在后端、随机要真随机、不预取）。这里只照选出来的结果画卡片。
+// 取不到整个首页显示出错页（所有者定的），不拿旧结果顶替。大陆访客看不到的（Instagram、Commons、只在 YouTube 上的视频）后端按地区去掉了。
+const country = Astro.locals.runtime?.cf?.country as string | undefined;
+const home = await homeOutputs(Astro.locals.runtime, country);
+if (!home) {
+  Astro.locals.homeUnavailable = true;
+  return Astro.rewrite('/home-unavailable');
+}
+const t = Astro.locals.t;
+const str = (v: string | string[] | undefined): string => (Array.isArray(v) ? v[0] ?? '' : v ?? '');
+
+// 思想：微博语录和后台摘的知乎段落合在一个池子里均等地挑一条；都没有就只显示 logo。微博的正文是 HTML，用 cleanWeibo 洗成纯文本；
+// 知乎摘录的段落之间是换行，一段放一个 <p>。
+interface Quote {
+  paras: string[];
+  url: string;
+  date: string;
+  source: Source;
+  // 展示统计用的种类和号（微博语录、知乎摘录）。
+  stat: { kind: string; id: string };
+}
+const quoteItem = sectionItems(home, 'thoughts')[0];
+const quote: Quote | null = !quoteItem ? null : quoteItem.platform === 'weibo.quote'
+  ? { paras: [cleanWeibo(quoteItem.content ?? '')], url: quoteItem.url, date: quoteItem.published ?? '', source: 'weibo', stat: { kind: 'weibo', id: rawOf(quoteItem.id) } }
+  : { paras: (quoteItem.content ?? '').split('\n'), url: quoteItem.url, date: quoteItem.published ?? '', source: 'zhihu',
+      stat: { kind: 'thought', id: `answer:${rawOf(quoteItem.isPartOf ?? '')}` } };
+
+// 动态：每个数据源一格，从左到右是 WordPress、维基、知乎、公众号、豆瓣评论（所有者定的；维基暂时不显示，WordPress 一篇都没勾时也不占格）。
+// 挑法（都是所有者定的）：WordPress 在进首页的站点勾选的文章里先定站点再均等；维基先定分类再均等；知乎回答先定池再加权，右上角标骰子选中的池子
+// （时钟、火焰、骰子）；公众号在勾选的文章里均等；豆瓣评论先在书评、影评、乐评里定一类再均等，右上角标类型。卡片标题下面：维基写分类。
+interface UpdateCard {
+  href: string;
+  date: string;
+  pool?: PoolKind;
+  type?: DoubanReviewKind;
+  // 类型图标的悬停提示（豆瓣评论是「书评《书名》」），不另占一行字。
+  typeLabel?: string;
+  // WordPress 文章的分类，画成来源图标左边的图标，站点名和分类名在悬停提示里。
+  categories?: { name: string; tip: string }[];
+  source: Source;
+  title: string;
+  // 维基条目挑中的分类。
+  subject?: string;
+  summary: string;
+  // 展示统计用的种类、号和更细的类型。
+  stat: { kind: string; id: string; variant?: string };
+}
+function updateCard(item: OneItem, pool: string | undefined): UpdateCard | null {
+  const date = item.published ?? '';
+  const title = item.name ?? '';
+  const raw = rawOf(item.id);
+  switch (item.platform) {
+    case 'wordpress.post': {
+      const site = item.context?.id.replace(/^\//, '') ?? '';
+      const cats = Array.isArray(item.category) ? item.category : [];
+      return { href: item.url, date, source: 'wordpress', title, summary: item.summary ?? '',
+               categories: cats.map((name) => ({ name, tip: [item.context?.name, name].filter(Boolean).join(' · ') })),
+               stat: { kind: 'wordpress', id: raw, variant: site } };
+    }
+    case 'mediawiki.page':
+      return { href: item.url, date, source: 'mediawiki', title, subject: pool, summary: item.summary ?? '',
+               stat: { kind: 'wiki', id: decodeURIComponent(item.url.replace(/^\/wiki\//, '')).replace(/_/g, ' '), variant: pool } };
+    case 'zhihu.answer': {
+      const summary = cleanSummary(item.summary ?? '');
+      // 有些回答的标题和摘要是同一句话，重复的摘要就不显示了。
+      return { href: item.url, date, pool: pool as PoolKind, source: 'zhihu', title, summary: summary === title.trim() ? '' : summary,
+               stat: { kind: 'zhihu', id: `answer:${raw}`, variant: pool } };
+    }
+    case 'wechat.article':
+      return { href: item.url, date, source: 'wechat', title, summary: item.summary ?? '', stat: { kind: 'wechat', id: raw } };
+    case 'douban.review': {
+      const kind = str(item.category) as DoubanReviewKind;
+      return { href: item.url, date, type: kind, source: 'douban', title, summary: cleanSummary(item.summary ?? ''),
+               typeLabel: t('review.of', { type: t(`type.${kind}`), title: item.itemReviewed?.name ?? '' }),
+               stat: { kind: 'douban_review', id: raw, variant: kind } };
+    }
+  }
+  return null;
+}
+const updates = sectionOutputs(home, 'updates').flatMap((o) => o.orderedItems.map((i) => updateCard(i, o.selection.result.pool)))
+  .filter((c): c is UpdateCard => c !== null);
+
+// 影像：每个数据源一格，一行 5 格（所有者定的）：Instagram（排最前，经跳转页去 Instagram）、Wikimedia Commons（经跳转页去用到它的 Wikipedia 页面）、
+// 视频（B站和 YouTube 配成对的算一个源，大陆看 B站、境外看 YouTube，点进本站的视频页）、知乎视频（经跳转页去知乎）、其余几格是照片和视频（点进本站的照片页）。
+// B站、YouTube、知乎视频现在暂不显示（ognb 的 videos.on_site 关着，后端给不出来）。顶行照卡片规范：左边拍摄或发布日期、右边来源；
+// 图统一高度、宽度随原比例、不裁（跟书封面同一规矩）；视频叠播放键。
+interface MediaCard {
+  href: string;
+  date: string;
+  source: Source;
+  type: MediaKind;
+  img: { src: string; srcset?: string; width: number; height: number } | null;
+  play: boolean;
+  caption: string;
+  stat: { kind: string; id: string; variant?: string };
+}
+function mediaCard(item: OneItem): MediaCard | null {
+  const raw = rawOf(item.id);
+  const cat = str(item.category);
+  switch (item.platform) {
+    case 'instagram.post':
+      return { href: item.url, date: item.published ?? '', source: 'instagram', type: cat as MediaKind, img: imageOf(item.image), play: cat === 'video',
+               caption: item.name ?? '', stat: { kind: 'instagram', variant: cat, id: raw } };
+    case 'commons.file':
+      return { href: item.url, date: item.published ?? '', source: 'wikipedia', type: cat as MediaKind, img: imageOf(item.image), play: cat === 'video',
+               caption: item.name ?? '', stat: { kind: 'commons', variant: cat === 'video' ? 'video' : 'image', id: raw } };
+    case 'video.work': {
+      const v = pickVariant(item.variant ?? [], country);
+      return v && { href: v.url, date: v.published ?? '', source: v.platform as Source, type: 'video', img: imageOf(v.image), play: true,
+                    caption: v.name, stat: { kind: 'video', variant: v.platform, id: v.id } };
+    }
+    case 'zhihu.zvideo':
+      return { href: item.url, date: item.published ?? '', source: 'zhihu', type: 'video', img: imageOf(item.image), play: true,
+               caption: item.name ?? '', stat: { kind: 'zvideo', id: `zvideo:${raw}` } };
+    case 'piwigo.photo':
+      return { href: item.url, date: item.published ?? '', source: photoSource(raw), type: cat as MediaKind, img: imageOf(item.image), play: cat === 'video',
+               caption: item.name ?? '', stat: { kind: photoSource(raw), variant: cat, id: raw } };
+  }
+  return null;
+}
+const media = sectionItems(home, 'media').map(mediaCard).filter((c): c is MediaCard => c !== null);
+
+// 作品：所有者豆瓣人物页上关联的图书作品。两种模式，每次先均等地定模式（所有者定的）：list 全部列出、按出版时间新到旧；
+// featured 只放一部代表作品（所有者在后台指定的几部里均等地挑）。代表作品用所有者在后台填的作品说明（没填用豆瓣的简介）、配图和题注、作品专站链接。
+const worksOut = sectionOutputs(home, 'works')[0];
+const works = worksOut?.orderedItems ?? [];
+const worksMode: 'list' | 'featured' = worksOut?.selection.result.mode === 'featured' ? 'featured' : 'list';
+const featured = worksMode === 'featured' ? works[0] ?? null : null;
+const featuredCover = imageOf(featured?.image);
+// 简介的段落在卡片里接成一段，靠行数截断。
+const featuredIntro = featured ? (featured.summary ?? '').replace(/\s+/g, ' ').trim() : '';
+const featuredOwnIntro = featured?.content ?? '';
+const featuredPhoto = (featured?.attachment ?? []).find((a): a is OneImage => a.type === 'Image') ?? null;
+const featuredPhotoImg = imageOf(featuredPhoto);
+const featuredSite = (featured?.attachment ?? []).find((a): a is OneLink => a.type === 'Link')?.href ?? null;
+// 兴趣：站长 GitHub 组织的公开仓库里后台勾选了的、有推送时间的，全部列出，最近推送过的在前。
+const projects = sectionItems(home, 'interests');
+
+// 展示统计（所有者 2026-11-24 要的）：这次首页选中展示了哪些项目，记一次（lib/visit.ts 的 impressionVisit）；点进详情是访问统计里那一页的访问，
+// 后台「统计」的「项目展示与点击」把两边连起来。作品栏、兴趣栏列出的每一个都算展示。放进 waitUntil，不拖慢页面。
+// 每栏标题右边的「更多」只换那一栏（所有者 2026-11-26 要的，public/home-refresh.js 带着 ?section=<栏目> 来要整页、只换上那一栏），
+// 这时只记那一栏的展示，别的栏换出来的没上页面。
+type HomeSection = 'thoughts' | 'updates' | 'media' | 'works' | 'interests';
+const shown: (ImpressionItem & { section: HomeSection })[] = [];
+if (quote) shown.push({ section: 'thoughts', ...quote.stat, label: quote.paras.join(' '), href: quote.url });
+for (const u of updates) shown.push({ section: 'updates', ...u.stat, label: u.title, href: u.href });
+// Instagram 没有说明文字的，记类别名（单图、组图、视频）。
+for (const m of media) shown.push({ section: 'media', ...m.stat, label: m.caption || (m.source === 'instagram' ? MEDIA_KIND_LABEL[m.type] : ''), href: m.href });
+for (const w of works) shown.push({ section: 'works', kind: 'book', variant: worksMode, id: rawOf(w.id), label: w.name ?? '', href: w.url });
+for (const r of projects) shown.push({ section: 'interests', kind: 'github', id: r.name ?? '', label: r.name ?? '', href: r.url });
+const impression = impressionVisit(Astro.request, Astro.url, Astro.locals.visitId);
+const onlySection = impression?.via === 'refresh' ? Astro.url.searchParams.get('section') : null;
+const shownItems: ImpressionItem[] = shown.filter((i) => !onlySection || i.section === onlySection);
+if (impression && shownItems.length > 0) {
+  // 打开首页时这次访问跟展示一起记（middleware.ts 就不再另发）：首页取数用掉的子请求接近 Cloudflare 单个请求的上限，
+  // 缓存冷的时候排在渲染之后的请求发不出去。
+  const record = impression.via === 'load'
+    ? visitPayload(impression.visit, Astro.request, Astro.url, Astro.locals.runtime?.cf as never) : undefined;
+  if (record) Astro.locals.visitSent = true;
+  const recorded = ognbFetch(Astro.locals.runtime, '/v1/admin/impressions', {
+    method: 'POST',
+    body: impressionPayload(impression.visit, impression.via, Astro.url.hostname, shownItems,
+      { scope: impression.via === 'refresh' ? onlySection ?? 'all' : undefined, record }),
+  });
+  if (Astro.locals.runtime?.ctx) Astro.locals.runtime.ctx.waitUntil(recorded);
+  else await recorded;
+}
+
+// 横滑行两头的箭头：从右往左的语言下「往前」那个在右边（ccs scroll-row），读屏文字跟着换。
+const rtl = dirOf(Astro.locals.lang) === 'rtl';
+const prevLabel = t(rtl ? 'common.scrollRight' : 'common.scrollLeft');
+const nextLabel = t(rtl ? 'common.scrollLeft' : 'common.scrollRight');
+---
+<Base title={t('site.name')}>
+  <script slot="head" type="module" src="/home-refresh.js"></script>
+  <h1 class="sr-only">{t('site.name')} · {instance.person}</h1>
+
+  <section class="block" data-section="thoughts">
+    <div class="block-head">
+      <h2>{t('section.thoughts')}</h2>
+      <a href="/" data-refresh="thoughts">{t('common.more')}</a>
+    </div>
+    <!-- logo 和语录固定同一行，不拆成独立栏目（照片页、相册页的页头是同一个组件，位置处处一样）。 -->
+    {quote ? (
+      <Intro icon="quote" date={quote.date} source={quote.source} href={quote.url} logoHref="/" logoTitle={t('common.reshuffle')} logoRefresh>
+        <blockquote>{quote.paras.map((p) => <p>{p}</p>)}</blockquote>
+      </Intro>
+    ) : <Intro icon="quote" logoHref="/" logoTitle={t('common.reshuffle')} logoRefresh />}
+  </section>
+
+  {updates.length > 0 && (
+    <section class="block" data-section="updates">
+      <div class="block-head">
+        <h2>{t('section.updates')}</h2>
+        <a href="/" data-refresh="updates">{t('common.more')}</a>
+      </div>
+      <div class="scroll-row">
+        <div class="scroll-row-track">
+          {updates.map((post) => (
+            <a class="post-card" href={post.href}>
+              <MetaRow date={post.date} pool={post.pool} type={post.type} typeLabel={post.typeLabel} categories={post.categories} source={post.source} />
+              <span class="post-title">{post.title}</span>
+              {post.subject && <span class="post-subject">{post.subject}</span>}
+              {post.summary && <p class="post-excerpt">{post.summary}</p>}
+            </a>
+          ))}
+        </div>
+        <button type="button" class="scroll-row-arrow scroll-row-prev" aria-label={prevLabel}>
+          <span class="scroll-row-badge">
+            <Icon name="lucide:chevron-left" />
+          </span>
+        </button>
+        <button type="button" class="scroll-row-arrow scroll-row-next" aria-label={nextLabel}>
+          <span class="scroll-row-badge">
+            <Icon name="lucide:chevron-right" />
+          </span>
+        </button>
+      </div>
+    </section>
+  )}
+
+  {media.length > 0 && (
+    <section class="block" data-section="media">
+      <div class="block-head">
+        <h2>{t('section.media')}</h2>
+        <a href="/" data-refresh="media">{t('common.more')}</a>
+      </div>
+      <!-- 一格一个数据源（见上面 mediaCard）：Instagram、Wikimedia Commons、视频、知乎视频，其余是照片和视频。顶行照卡片规范：左边日期、右边来源，
+           来源前面标内容类型；图统一高度、宽度随原比例、不裁；视频叠播放键。照片的图是本站的裸图 /image/{id}/{尺寸}，大陆访客也看得到。 -->
+      <div class="scroll-row">
+        <div class="scroll-row-track">
+          {media.map((m) => (
+            <a class="photo-card" href={m.href}>
+              <MetaRow date={m.date} source={m.source} type={m.type} />
+              <span class="photo-frame">
+                {m.img
+                  ? <img class="photo-img" src={m.img.src} srcset={m.img.srcset} sizes={m.img.srcset ? '20.8rem' : undefined}
+                         width={m.img.width} height={m.img.height} alt="" loading="lazy" decoding="async">
+                  : <span class="photo-img photo-blank" aria-hidden="true"></span>}
+                {m.play && (
+                  <span class="play" aria-hidden="true">
+                    <Icon name="fill:play-fill" size={18} />
+                  </span>
+                )}
+              </span>
+              {m.caption && <span class="photo-caption">{m.caption}</span>}
+            </a>
+          ))}
+        </div>
+        <button type="button" class="scroll-row-arrow scroll-row-prev" aria-label={prevLabel}>
+          <span class="scroll-row-badge">
+            <Icon name="lucide:chevron-left" />
+          </span>
+        </button>
+        <button type="button" class="scroll-row-arrow scroll-row-next" aria-label={nextLabel}>
+          <span class="scroll-row-badge">
+            <Icon name="lucide:chevron-right" />
+          </span>
+        </button>
+      </div>
+    </section>
+  )}
+
+  {works.length > 0 && (
+    <section class="block" data-section="works">
+      <div class="block-head">
+        <h2>{t('section.works')}</h2>
+        <a href={toLink('douban', 'personage', DOUBAN_PERSONAGE)}>{t('common.more')}</a>
+      </div>
+      {worksMode === 'featured' && featured ? (
+        <!-- 代表作品，整块可点（去豆瓣）；顶行照卡片规范（左边出版年份、右边豆瓣），不显示评分（所有者定的）。
+             文字（顶行、书名、副标题、说明）是一块，读起来是书名 → 副标题 → 说明 → 图。没有配图：左边封面，右边是这块文字。
+             有配图（所有者在后台从豆瓣人物图库里选的）：文字在上、跨满宽度，下面封面和配图并排、一样高，配图下面是题注；手机和桌面一样排。
+             专站链接在整块下面单独一行。 -->
+        <div class="featured-block">
+          <a class:list={['featured-work', { 'has-photo': featuredPhotoImg }]} href={featured.url}>
+            <span class="featured-head">
+              <MetaRow date={featured.datePublished ?? ''} source="douban" />
+              <span class="featured-title">{featured.name}</span>
+              {featured.alternativeHeadline && <span class="featured-subtitle">{featured.alternativeHeadline}</span>}
+              {featuredOwnIntro
+                ? <span class="featured-intro featured-intro-own">{featuredOwnIntro}</span>
+                : featuredIntro && <span class="featured-intro">{featuredIntro}</span>}
+            </span>
+            <span class="featured-media">
+              {featuredCover
+                ? <img class="featured-cover" src={featuredCover.src} width={featuredCover.width} height={featuredCover.height} alt="" decoding="async">
+                : <span class="featured-cover book-cover-blank" aria-hidden="true"></span>}
+              {featuredPhotoImg && (
+                <span class="featured-figure">
+                  <img class="featured-photo" src={featuredPhotoImg.src} width={featuredPhotoImg.width} height={featuredPhotoImg.height}
+                       alt={featuredPhoto?.name ?? ''} loading="lazy" decoding="async">
+                  {featuredPhoto?.name && <span class="featured-caption">{featuredPhoto.name}</span>}
+                </span>
+              )}
+            </span>
+          </a>
+          {featuredSite && <a class="featured-site" href={featuredSite}>{t('works.site')}</a>}
+        </div>
+      ) : (
+      <!-- 出版的书：顶行照卡片规范，左边出版年份、右边豆瓣；封面是真实封面（所有者要的彩色封面），
+           统一高度、宽度随封面原比例（所有者定的），ognb 还没下载到封面的先空着一块。 -->
+      <div class="scroll-row">
+        <div class="scroll-row-track">
+          {works.map((work) => {
+            const cover = imageOf(work.image);
+            return (
+              <a class="book-card" href={work.url}>
+                <MetaRow date={work.datePublished ?? ''} source="douban" />
+                {cover
+                  ? <img class="book-cover" src={cover.src} width={cover.width} height={cover.height} alt="" loading="lazy" decoding="async">
+                  : <span class="book-cover book-cover-blank" aria-hidden="true"></span>}
+                <span class="book-title">{work.name}</span>
+              </a>
+            );
+          })}
+        </div>
+        <button type="button" class="scroll-row-arrow scroll-row-prev" aria-label={prevLabel}>
+          <span class="scroll-row-badge">
+            <Icon name="lucide:chevron-left" />
+          </span>
+        </button>
+        <button type="button" class="scroll-row-arrow scroll-row-next" aria-label={nextLabel}>
+          <span class="scroll-row-badge">
+            <Icon name="lucide:chevron-right" />
+          </span>
+        </button>
+      </div>
+      )}
+    </section>
+  )}
+
+  {projects.length > 0 && (
+    <section class="block" data-section="interests">
+      <div class="block-head">
+        <h2>{t('section.interests')}</h2>
+        <a href={toLink('github', 'org', GITHUB_ORG)}>{t('common.more')}</a>
+      </div>
+      <!-- 站长 GitHub 组织的公开仓库里后台勾选了的，全部列出，最近推送过的在前。顶行照卡片规范：左边最近一次推送的日期、右边 GitHub；
+           下面仓库名、简介（GitHub 上写的，没写就不放）、最新三笔更新（所有分支里最新的三笔，提交说明的第一行，一笔一行，右边标分支）。经跳转页去 GitHub 上的仓库页。 -->
+      <div class="scroll-row">
+        <div class="scroll-row-track">
+          {projects.map((repo) => (
+            <a class="project-card" href={repo.url}>
+              <MetaRow date={repo.updated!} source="github" />
+              <span class="project-name">{repo.name}</span>
+              {repo.summary && <p class="project-desc">{repo.summary}</p>}
+              {(repo.recent ?? []).length > 0 && (
+                <ul class="project-commits" aria-label={t('interests.commits')}>
+                  {repo.recent!.map((c) => (
+                    <li title={c.branch ? `${c.branch}：${c.summary}` : c.summary}>
+                      {c.committed && <When at={c.committed} form="md" />}
+                      <span class="commit-msg">{c.summary}</span>
+                      {c.branch && <span class="commit-branch">{c.branch}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </a>
+          ))}
+        </div>
+        <button type="button" class="scroll-row-arrow scroll-row-prev" aria-label={prevLabel}>
+          <span class="scroll-row-badge">
+            <Icon name="lucide:chevron-left" />
+          </span>
+        </button>
+        <button type="button" class="scroll-row-arrow scroll-row-next" aria-label={nextLabel}>
+          <span class="scroll-row-badge">
+            <Icon name="lucide:chevron-right" />
+          </span>
+        </button>
+      </div>
+    </section>
+  )}
+</Base>
+
+<style>
+  /* 博客/动态卡片：实边框 + 阴影，标题加粗放大；顶行（MetaRow）日期在左、来源池和来源平台在右，整张卡片可点 */
+  .post-card {
+    display: flex;
+    flex-direction: column;
+    width: 16.5rem;
+    padding: 1.25rem 1.375rem;
+    border-radius: .625rem;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    text-decoration: none;
+    color: var(--fg);
+    transition: border-color .15s ease;
+  }
+  /* 知乎的标题和摘要长短差得很多（摘要最长几百字），限定行数，免得一张卡把整行撑得很高 */
+  .post-title {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .post-subject {
+    margin-top: .375rem;
+    font-size: .8125rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .post-excerpt {
+    margin: .5rem 0 0;
+    font-size: .875rem;
+    color: var(--muted);
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+  .post-card:hover,
+  .post-card:focus-visible { border-color: var(--ink); }
+  .post-card:hover .post-title,
+  .post-card:focus-visible .post-title { color: var(--ink); }
+
+  /* 照片卡片：图统一高度、宽度随原比例、不裁，卡片宽度跟着图走（min-content），标题在图的宽度里换行。
+     img 的 width/height 是 Flickr 给的真实尺寸，图还没加载时卡片宽度就是对的。视频在图上叠一个播放键。 */
+  .photo-card {
+    display: block;
+    width: min-content;
+    text-decoration: none;
+    color: var(--fg);
+  }
+  .photo-frame {
+    position: relative;
+    display: block;
+  }
+  .photo-img {
+    display: block;
+    height: 13rem;
+    width: auto;
+    border-radius: .625rem;
+    box-shadow: 0 1px 2px rgba(0,0,0,.08);
+  }
+  /* 没有图的那条：一块常见照片比例的浅灰。 */
+  .photo-blank {
+    aspect-ratio: 3 / 2;
+    background: var(--ink-soft);
+  }
+  .photo-frame .play {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: var(--bg);
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  }
+  .photo-caption {
+    display: block;
+    margin-top: .625rem;
+    font-size: .875rem;
+    font-weight: 500;
+    color: var(--fg);
+  }
+  .photo-card:hover .photo-caption,
+  .photo-card:focus-visible .photo-caption { color: var(--ink); }
+
+  /* 书籍卡片：封面统一高度（所有者定的），宽度随封面原比例，不裁——豆瓣上的封面比例不一，有方形的套装照。
+     卡片宽度跟着封面走（min-content 就是封面宽），书名在封面宽度里换行。
+     封面的 width/height 属性是 ognb 给的真实尺寸，图还没加载时卡片宽度就是对的，滑动时不会一张张变宽。 */
+  .book-card {
+    display: block;
+    width: min-content;
+    text-decoration: none;
+    color: var(--fg);
+  }
+  .book-cover {
+    display: block;
+    height: 13rem;
+    width: auto;
+    border-radius: .375rem;
+    box-shadow: 0 2px 5px rgba(0,0,0,.14);
+  }
+  /* 还没有封面的那本：一块常见封面比例的浅灰。 */
+  .book-cover-blank {
+    aspect-ratio: 540 / 783;
+    background: var(--ink-soft);
+  }
+  .book-title {
+    display: block;
+    margin-top: .625rem;
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .book-card:hover .book-title,
+  .book-card:focus-visible .book-title { color: var(--ink); }
+
+  /* 代表作品：封面在左、信息在右，跟开场 logo 加语录那一行同样的左右排法。封面高度随屏宽在 10rem–16rem 之间，
+     宽度随封面原比例、不裁（跟全部列出的封面同一规矩）；简介按行数截断。 */
+  /* 代表作品。文字（顶行、书名、副标题、说明）是一块，读起来是书名 → 副标题 → 说明 → 图：说明放在书名下面，宽度是整栏，不受封面宽窄影响
+     （放在封面下面时，封面窄了文字挤成细柱、封面宽了又太宽，还会跟配图的题注挨在一起分不清）。没有配图：左边封面，右边是这块文字。
+     有配图：文字在上、跨满宽度，下面封面和配图并排、一样高（高度随栏宽在 11rem 到 15rem 之间；配图宽度取剩下的、按原比例不裁，竖图太高就限高），
+     配图下面是题注。手机和桌面一样排。 */
+  .featured-block { display: flex; flex-direction: column; gap: .75rem; }
+  .featured-work {
+    --featured-h: clamp(10rem, 40vw, 16rem);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .875rem 1.25rem;
+    align-items: start;
+    align-content: start;
+    text-decoration: none;
+    color: var(--fg);
+  }
+  .featured-media { display: contents; }
+  .featured-head { display: flex; flex-direction: column; grid-column: 2; grid-row: 1; min-width: 0; }
+  .featured-cover { grid-column: 1; grid-row: 1; }
+  .featured-work.has-photo { --featured-h: clamp(11rem, 44vw, 15rem); grid-template-columns: minmax(0, 1fr); }
+  .featured-work.has-photo .featured-head { grid-column: 1; grid-row: 1; }
+  .featured-work.has-photo .featured-media { display: flex; gap: 1rem; align-items: flex-start; grid-column: 1; grid-row: 2; min-width: 0; }
+  .featured-work.has-photo .featured-cover { grid-area: auto; }
+  .featured-figure { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: .5rem; }
+  .featured-cover {
+    flex: none;
+    display: block;
+    height: var(--featured-h);
+    width: auto;
+    border-radius: .375rem;
+    box-shadow: 0 2px 5px rgba(0,0,0,.14);
+  }
+  .featured-photo {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: calc(var(--featured-h) * 1.15);
+    border-radius: .375rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,.12);
+  }
+  .featured-caption {
+    font-size: .8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .featured-title {
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .featured-subtitle {
+    margin-top: .25rem;
+    font-size: .9375rem;
+    color: var(--muted);
+  }
+  .featured-intro {
+    margin-top: .625rem;
+    font-size: .9375rem;
+    color: var(--muted);
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+  /* 所有者自己写的说明用正文颜色，跟灰色小字的题注、豆瓣的简介分开。 */
+  .featured-intro-own {
+    display: block;
+    color: var(--fg);
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .featured-site {
+    align-self: flex-start;
+    font-size: .875rem;
+    color: var(--muted);
+    text-decoration: none;
+    border-bottom: 1px solid var(--rule);
+  }
+  .featured-site:hover,
+  .featured-site:focus-visible { color: var(--ink); border-color: var(--ink); }
+  .featured-work:hover .featured-title,
+  .featured-work:focus-visible .featured-title { color: var(--ink); }
+
+  /* 项目卡片：文字为主，像一张精简的仓库信息卡——名称 + 描述 + 最新三笔更新 */
+  .project-card {
+    display: flex;
+    flex-direction: column;
+    width: 15rem;
+    padding: 1.25rem 1.375rem;
+    border-radius: .625rem;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    text-decoration: none;
+    color: var(--fg);
+    transition: border-color .15s ease;
+  }
+  .project-name {
+    font-size: 1rem;
+    font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .project-desc {
+    margin: .5rem 0 0;
+    font-size: .875rem;
+    color: var(--muted);
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+  /* 最新三笔更新（所有分支里最新的）：一笔一行，日期（月-日）在左、说明截成一行、分支名贴右；卡片整张是链接，所以这里只是文字 */
+  .project-commits {
+    list-style: none;
+    margin: .875rem 0 0;
+    padding: .75rem 0 0;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: .375rem;
+    font-size: .8125rem;
+    color: var(--muted);
+  }
+  .project-commits li {
+    display: flex;
+    gap: .5rem;
+    min-width: 0;
+  }
+  .project-commits time {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    opacity: .7;
+  }
+  .project-commits .commit-msg {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* 分支名：贴右、等宽小字，太长截断；说明让给它一点位置 */
+  .project-commits .commit-branch {
+    flex: none;
+    max-width: 4.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .6875rem;
+    line-height: 1.6;
+    color: var(--muted);
+    border: 1px solid var(--rule);
+    border-radius: .25rem;
+    padding: 0 .3rem;
+  }
+  .project-card:hover,
+  .project-card:focus-visible { border-color: var(--ink); }
+  .project-card:hover .project-name,
+  .project-card:focus-visible .project-name { color: var(--ink); }
+</style>

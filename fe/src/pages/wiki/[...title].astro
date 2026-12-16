@@ -1,0 +1,40 @@
+---
+// 维基条目页：/wiki/{标题}，所有者自己维基（MediaWiki）里的一个条目，地址跟维基、旧站一样（空格写成下划线）。
+// 维基前面有门禁、公众进不去，条目经 ognb 在本站显示；正文 ognb 整理过：站内链接换成本站的条目页，红链和文件页的链接去掉，图经本站取。
+// 本站不做文件页、分类页（所有者定的），那些地址回 404。重定向页、写法不规范的标题（小写开头、空格）301 到规范的地址。
+// 个人内容（大事年表这些）不进首页，但照样有这一页（所有者定的）。日期是条目的创建时间。
+// 维基暂时整个不在网站上显示（所有者定的，内容照抓）：ognb 的 config.json 里 mediawiki.on_site 关着时 ognb 回 404，这一页也就是 404。
+import Base from '../../layouts/Base.astro';
+import { wikiPage, wikiPath } from '../../lib/ognb';
+import '../../styles/article.css';
+const t = Astro.locals.t;
+
+const notFound = () => new Response(`${Astro.locals.t('notFound.entry')}\n`, { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+let title: string;
+try {
+  title = decodeURIComponent(Astro.url.pathname.slice('/wiki/'.length)).replace(/_/g, ' ').trim();
+} catch {
+  return notFound();
+}
+if (!title || title.length > 255) return notFound();
+const page = await wikiPage(Astro.locals.runtime, Astro.url.origin, title);
+if (page === 'missing') return notFound();
+if (page !== 'unavailable') {
+  const canonical = wikiPath(page.redirect_to ?? page.title);
+  if (decodeURIComponent(canonical) !== decodeURIComponent(Astro.url.pathname)) return Astro.redirect(canonical, 301);
+}
+if (page === 'unavailable') Astro.response.status = 503;
+const p = page === 'unavailable' || page.redirect_to !== undefined ? null : page;
+---
+<Base title={`${p?.display_title || t('wiki.fallback')} · ${t('site.name')}`} section="动态" heading={p?.display_title || undefined} icon="article"
+      date={p ? p.created_at ?? p.edited_at : undefined} source="mediawiki">
+  {p && <meta slot="head" property="og:title" content={p.display_title}>}
+  {!p ? (
+    <p class="article-note">{t('wiki.unavailable')}</p>
+  ) : (
+    <article>
+      <div class="prose" set:html={p.html} />
+      {p.categories.length > 0 && <p class="article-meta">{t('article.category', { name: p.categories.join(t('common.listSep')) })}</p>}
+    </article>
+  )}
+</Base>

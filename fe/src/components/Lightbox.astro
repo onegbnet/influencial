@@ -1,0 +1,82 @@
+---
+// 相册页、照片页点图打开的浮层（PhotoSwipe，脚本在 public/media-lightbox.js）要的东西：PhotoSwipe 的地址（固定版本，从 jsDelivr 取，
+// 大陆访客走镜像，lib/cdn.ts）、浮层里照片上方那一行（全站卡片规范的 MetaRow，照片、视频各一份，脚本按这一张是哪种复制一份、填上拍摄日期），
+// 和浮层的样式。页面上哪些图点了开浮层、浮层里有哪些照片，由脚本按页面认（相册页的方块和封面、照片页的大图）。
+import Icon from './Icon.astro';
+import MetaRow from './MetaRow.astro';
+import { jsdelivrHost } from '../lib/cdn';
+import type { Source } from '../lib/sources';
+const t = Astro.locals.t;
+
+interface Props {
+  // 浮层里照片上方那一行标哪个来源（相册页、Flickr 的照片页是 Flickr，Instagram 的组图页是 Instagram）。
+  source?: Source;
+}
+const { source = 'flickr' } = Astro.props;
+
+const PHOTOSWIPE = `https://${jsdelivrHost(Astro.locals.runtime?.cf)}/npm/photoswipe@5.4.4/dist`;
+---
+<div id="lightbox" hidden data-photoswipe={PHOTOSWIPE} data-t-close={t('lightbox.close')} data-t-zoom={t('lightbox.zoom')} data-t-prev={t('lightbox.prev')} data-t-next={t('lightbox.next')} data-t-error={t('lightbox.error')}>
+  <template class="meta-photo"><MetaRow date="" source={source} type="photo" /></template>
+  <template class="icon-play"><Icon name="fill:play-fill" size={22} /></template>
+  <template class="meta-video"><MetaRow date="" source={source} type="video" /></template>
+</div>
+<script type="module" src="/media-lightbox.js"></script>
+
+<style is:global>
+  /* 底子用深色模式的底色，浮层里的日期块、图标、文字也换成深色模式的灰阶，不管页面是深是浅。日期行贴在照片上方、标题贴在下方，
+     左右跟照片对齐，位置由脚本按照片的显示大小算；放大看细节时这两行隐去。这些元素是 PhotoSwipe 建的，不在页面的模板里，样式要写成全局的。 */
+  .pswp {
+    --pswp-bg: #131315;
+    --bg: #131315;
+    --fg: #ececea;
+    --muted: #90908b;
+    --ink: #ececea;
+    --ink-soft: #ececea1f;
+    color: var(--fg);
+  }
+  .pswp__img { cursor: pointer; }
+  .pswp__slide-meta,
+  .pswp__slide-caption {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transition: opacity .2s ease;
+  }
+  .pswp__slide-caption {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    padding-top: .625rem;
+    font-size: .9375rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .pswp__slide-caption:hover,
+  .pswp__slide-caption:focus-visible { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+  .pswp__slide-play {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 3rem;
+    height: 3rem;
+    margin: -1.5rem 0 0 -1.5rem;
+    border-radius: 50%;
+    background: #fbfbfa;
+    color: #1a1a18;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+    cursor: pointer;
+  }
+  /* 这两样都设了 display，hidden 属性要再写一遍才藏得住。 */
+  .pswp__slide-caption[hidden],
+  .pswp__slide-play[hidden] { display: none; }
+  .pswp--zoomed-in .pswp__slide-meta,
+  .pswp--zoomed-in .pswp__slide-caption,
+  .pswp--zoomed-in .pswp__slide-play { opacity: 0; pointer-events: none; }
+</style>

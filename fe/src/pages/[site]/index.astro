@@ -1,0 +1,45 @@
+---
+// 一个站点的文章列表：/{站点}，所有者 WordPress 里这个站点已发布、后台「内容」的「动态」Tab 勾选了的文章（没勾的网站上不显示，所有者定的），
+// 新到旧，点进文章页；站点的副标题（描述）不显示（所有者定的）；?category=分类名 只列这个分类的文章。页脚的「建站手记」链到 /journal（所有者定的），
+// 要列出建站手记的文章（所有者 2026-11-26 要的），所以这个站点的文章不用勾选、全部列出（ognb 的 wordpress.all_shown_sites）；列哪些由 ognb 定，这里照它给的列。
+// 不是 WordPress 的站点（或站点删了、归档了）回 404；ognb 够不着又没有缓存回 503。
+import Base from '../../layouts/Base.astro';
+import MetaRow from '../../components/MetaRow.astro';
+import { wordpressSites, wordpressSitePosts } from '../../lib/ognb';
+import '../../styles/article.css';
+const t = Astro.locals.t;
+
+const notFound = () => new Response(`${Astro.locals.t('notFound.site')}\n`, { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const site = Astro.params.site ?? '';
+if (!/^[a-z0-9-]{1,64}$/.test(site)) return notFound();
+const [sites, posts] = await Promise.all([
+  wordpressSites(Astro.locals.runtime, Astro.url.origin),
+  wordpressSitePosts(Astro.locals.runtime, Astro.url.origin, site),
+]);
+const category = (Astro.url.searchParams.get('category') ?? '').trim();
+const info = sites.find((s) => s.site === site);
+if (sites.length > 0 && !info) return notFound();
+if (!info) Astro.response.status = 503;
+const shown = category ? posts.filter((p) => p.categories.includes(category)) : posts;
+---
+<Base title={`${info?.name || t('article.fallback')} · ${t('site.name')}`} section="动态" heading={info?.name || undefined} icon="article">
+  {!info ? (
+    <p class="article-note">{t('article.listUnavailable')}</p>
+  ) : (
+    <>
+      {category && <p class="article-note">{t('article.category', { name: category })} · <a href={`/${info.site}`}>{t('article.all')}</a></p>}
+      {shown.length === 0 && <p class="article-note">{t('article.empty')}</p>}
+      <ol class="post-list">
+        {shown.map((p) => (
+          <li>
+            <a href={`/${p.site}/${p.id}`}>
+              <MetaRow date={p.published_at} source="wordpress" />
+              <span class="post-list-title">{p.title}</span>
+              {p.excerpt && <p class="post-list-excerpt">{p.excerpt}</p>}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </>
+  )}
+</Base>

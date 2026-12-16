@@ -1,0 +1,219 @@
+---
+// 后台仪表盘：ognb 里各数据源有多少条、各抓取任务最近一轮怎么样（ognb 的 /v1/status，不经缓存），
+// 以及抓取用到的凭据现在怎么样、怎么取、在这里填（lib/credentials.ts；值经 ognb 转给抓取进程存，B站在 /admin/login/bilibili 扫码，
+// 对话框的 Telegram 机器人在 /admin/login/telegram 绑定）。
+import When from '../../components/When.astro';
+import Admin from '../../layouts/Admin.astro';
+import { adminCreds, adminSetCred, adminStatus, isoTime, type CredSource, type JobStatus } from '../../lib/admin';
+import { CREDENTIALS, PICKUP_NOTE, credentialState, credentialText, isBadState } from '../../lib/credentials';
+
+// 「凭据」里粘贴的值：存好就跳回这一条（提交后刷新页面不会再提交一次），没存成就留在这一条下面说原因。
+let credError: { id: string; message: string } | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const id = String(form.get('id') ?? '');
+  const c = CREDENTIALS.find((x) => x.id === id && x.kind === 'paste');
+  const message = c ? await adminSetCred(Astro.locals.runtime, id, String(form.get('value') ?? '')) : '没有这样凭据';
+  if (!message) return Astro.redirect(`/admin?saved=${encodeURIComponent(id)}#${id}`, 303);
+  credError = { id, message };
+}
+const saved = Astro.url.searchParams.get('saved');
+
+const [status, credInfo] = await Promise.all([adminStatus(Astro.locals.runtime), adminCreds(Astro.locals.runtime)]);
+// 访问只算后台所在的这个站（预览站、正式站分开记）。
+const here = status?.visits?.[Astro.url.hostname];
+
+const cards = status ? [
+  { label: '知乎', value: status.zhihu.total, note: `全文 ${status.zhihu.with_body} 篇` },
+  { label: '微博', value: status.weibo.total, note: `语录 ${status.weibo.quotes} 条` },
+  { label: '豆瓣作品', value: status.douban.works, note: `封面 ${status.douban.covers} 张` },
+  { label: '豆瓣评论', value: status.douban_reviews?.total ?? 0, note: `全文 ${status.douban_reviews?.with_content ?? 0} 篇` },
+  { label: 'Flickr', value: status.flickr?.photos ?? 0,
+    note: `视频 ${status.flickr?.videos ?? 0} 个、相册 ${status.flickr?.albums ?? 0} 本、合集 ${status.flickr?.collections ?? 0} 个${status.jobs.flickr?.state === 'off' ? '；已停止抓取' : ''}` },
+  { label: 'B站', value: status.bilibili?.videos ?? 0, note: `合集和系列 ${status.bilibili?.collections ?? 0} 个${status.videos_on_site === false ? '，暂不在网站上显示' : ''}` },
+  { label: 'YouTube', value: status.youtube?.videos ?? 0, note: `公开视频${status.videos_on_site === false ? '，暂不在网站上显示' : ''}` },
+  { label: 'Instagram', value: status.instagram?.posts ?? 0, note: '帖子' },
+  { label: 'Wikimedia Commons', value: status.commons?.files ?? 0, note: `上传的文件，有 Wikipedia 页面在用的 ${status.commons?.used ?? 0} 个（只有这些上站，仅供海外）` },
+  { label: '微信公众号', value: status.wechat?.articles ?? 0, note: `文章，勾选上站 ${status.wechat?.shown ?? 0} 篇` },
+  { label: 'GitHub', value: status.github?.repos ?? 0, note: `公开仓库，勾选上站 ${status.github?.shown ?? 0} 个` },
+  { label: 'WordPress', value: status.wordpress?.posts ?? 0,
+    note: `已发布的文章，网站上显示 ${status.wordpress?.shown ?? 0} 篇；页面 ${status.wordpress?.pages ?? 0} 个，${status.wordpress?.sites ?? 0} 个站点` },
+  { label: '维基', value: status.mediawiki?.pages ?? 0,
+    note: `分类 ${status.mediawiki?.categories ?? 0} 个、文件 ${status.mediawiki?.files ?? 0} 个${status.mediawiki?.on_site === false ? '；暂时不在网站上显示' : ''}` },
+  { label: '本站访问', value: here?.total ?? 0, note: `近 24 小时 ${here?.last_24h ?? 0} 次（详见「统计」）` },
+  { label: '对话', value: status.chat?.conversations ?? 0,
+    note: status.chat?.ready ? `段对话，近 24 小时 ${status.chat.last_24h} 条消息` : '段对话；对话框现在没开（看下面「凭据」里的 Telegram 机器人）' },
+] : [];
+
+// 任务名和状态的中文叫法；状态的含义见 be/app/store.py 的 set_status。store 是抓取进程自己的心跳。缺凭证、凭证失效要所有者处理，标得醒目些。
+const JOB_LABEL: Record<string, string> = { zhihu: '知乎', douban: '豆瓣作品', douban_login: '豆瓣登录保活', douban_reviews: '豆瓣评论', flickr: 'Flickr', flickr_details: 'Flickr 照片参数', bilibili: 'B站', bilibili_cid: 'B站播放参数', bilibili_login: 'B站登录保活', youtube: 'YouTube', instagram: 'Instagram', piwigo: 'Piwigo', commons: 'Wikimedia Commons', instagram_login: 'Instagram 登录保活', wechat: '微信公众号', zhihu_video: '知乎视频', zhihu_login: '知乎登录保活', wordpress: 'WordPress', mediawiki: '维基', github: 'GitHub', telegram: 'Telegram 对话', store: '抓取进程' };
+const STATE_LABEL: Record<string, string> = {
+  ok: '正常', error: '出错', quota: '额度用完', no_secret: '缺凭证', auth_invalid: '凭证失效', need_login: '要登录', stale: '没心跳', off: '已停',
+};
+// 抓取进程每轮前后各写一次心跳（store），一轮知乎抓取可能要十几分钟；超过 30 分钟没写就是它停了，不能还显示「正常」。
+const HEARTBEAT_STALE = 30 * 60;
+const stale = (name: string, j: JobStatus) => name === 'store' && j.at < Date.now() / 1000 - HEARTBEAT_STALE;
+const jobs = status
+  ? Object.entries(status.jobs)
+      .sort(([a], [b]) => Object.keys(JOB_LABEL).indexOf(a) - Object.keys(JOB_LABEL).indexOf(b))
+      .map(([name, j]) => stale(name, j)
+        ? { name: JOB_LABEL[name] ?? name, ...j, state: 'stale', message: '抓取进程停了', stoppedAt: j.at, strong: true }
+        : { name: JOB_LABEL[name] ?? name, ...j, strong: j.state !== 'ok' && j.state !== 'off' })
+  : [];
+const needsOwner = jobs.filter((j) => j.state === 'no_secret' || j.state === 'auth_invalid' || j.state === 'need_login');
+// 每样凭据的状态跟着用它的任务走；要处理的、刚存过的、没存成的那一条默认展开。
+// 「现在用的」说这样凭据从哪来（抓取进程问不到时不说）。
+// 回一串片段 [文字, 秒数?]：带秒数的在文字后面接一个时间。
+function sourceText(s: CredSource | undefined): [string, number?][] | null {
+  if (!s) return null;
+  if (s.source === null) return [['还没有']];
+  if (s.source === 'file') return [['用的是凭证文件里的那份']];
+  const parts: [string, number?][] = [[`${s.via === 'qr' || s.via === 'refresh' ? '扫码登录的' : '在这里填的'}，`, s.set_at ?? 0]];
+  if (s.refreshed_at) parts.push(['，上次续期 ', s.refreshed_at]);
+  if (s.expires_at) parts.push([`，到期${s.expires_estimated ? '约' : ''} `, s.expires_at]);
+  if (s.account) parts.push([`，账号 UID ${s.account}`]);
+  return parts;
+}
+const creds = status ? CREDENTIALS.map((c) => {
+  const state = credentialState(c, status.jobs);
+  const bad = isBadState(state);
+  return {
+    ...c, state, bad, open: bad || saved === c.id || credError?.id === c.id,
+    usedBy: c.jobs.map((j) => JOB_LABEL[j] ?? j).join('、'), source: sourceText(credInfo?.[c.id]),
+  };
+}) : [];
+---
+<Admin title="仪表盘" active="dashboard">
+  {!status ? (
+    <p class="admin-alert admin-alert-strong">连不上 ognb（接口容器），或者前端还没配读接口的令牌，或者 ognb 还没配这个站点的库（它回 503）。首页这时用的是边缘缓存里的旧数据。</p>
+  ) : (
+    <>
+      {needsOwner.length > 0 && (
+        <p class="admin-alert admin-alert-strong">{needsOwner.map((j) => j.name).join('、')}的凭证要处理：<a href="#credentials">在下面「凭据」里重新填或扫码登录</a>。</p>
+      )}
+      <div class="admin-cards">
+        {cards.map((c) => (
+          <div class="admin-card">
+            <div class="admin-card-label">{c.label}</div>
+            <div class="admin-card-value">{c.value}</div>
+            <div class="admin-card-note">{c.note}</div>
+          </div>
+        ))}
+      </div>
+
+      <h2>抓取任务</h2>
+      <p class="admin-hint">每个任务最近一轮的结果，时间是北京时间。</p>
+      <div class="admin-table jobs">
+        <table>
+          <thead><tr><th>任务</th><th>状态</th><th>说明</th><th>最近一轮</th><th>最近正常</th></tr></thead>
+          <tbody>
+            {jobs.map((j) => (
+              <tr>
+                <td class="admin-nowrap">{j.name}</td>
+                <td><span class:list={['admin-badge', { 'admin-badge-strong': j.strong }]}>{STATE_LABEL[j.state] ?? j.state}</span></td>
+                <td>{'stoppedAt' in j && <>上次心跳 <When at={isoTime(j.stoppedAt as number)} form="minute" />，</>}{j.message}</td>
+                <td class="admin-nowrap" data-label="最近一轮"><When at={isoTime(j.at)} form="minute" /></td>
+                <td class="admin-nowrap" data-label="最近正常"><When at={isoTime(j.last_ok)} form="minute" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="credentials">凭据</h2>
+      <p class="admin-hint">抓取和对话框用到的几样凭据，失效了照下面取一份新的填进来（B站扫码登录）。{PICKUP_NOTE}{credInfo === null && ' 现在问不到抓取进程，「现在用的」和保存都要等它回来。'}</p>
+      <div class="creds">
+        {creds.map((c) => (
+          <details class="cred" id={c.id} open={c.open}>
+            <summary>
+              <span class="cred-name">{c.label}</span>
+              <span class:list={['admin-badge', { 'admin-badge-strong': c.bad }]}>{c.state ? STATE_LABEL[c.state] ?? c.state : '还没跑过'}</span>
+              <span class="cred-used">用在：{c.usedBy}</span>
+            </summary>
+            <div class="cred-body">
+              {c.source && <p class="cred-now">现在用的：{c.source.map(([text, at]) => <>{text}{at !== undefined && <When at={isoTime(at)} form="minute" />}</>)}</p>}
+              {saved === c.id && <p class="cred-saved">已保存，任务半分钟内会用新的重跑一轮。</p>}
+              <p class="cred-label">怎么拿到</p>
+              <ol>{c.steps.map((t) => <li set:html={credentialText(t)} />)}</ol>
+              {c.kind === 'paste' ? (
+                <>
+                  <p class="cred-label">填在这里</p>
+                  <form method="post" class="cred-form" action={`/admin#${c.id}`}>
+                    <input type="hidden" name="id" value={c.id}>
+                    <input type="password" name="value" required autocomplete="off" spellcheck="false" aria-label={`新的${c.label}`} placeholder="粘贴复制的值">
+                    <button type="submit" class="admin-btn">保存</button>
+                  </form>
+                  <p class="cred-tip">值只往里送：存好以后页面上不再显示，也读不出来。</p>
+                  {credError?.id === c.id && <p class="admin-alert admin-alert-strong">没存成：{credError.message}</p>}
+                  {c.bind && <p><a class="admin-btn cred-qr" href={c.bind.href}>{c.bind.label}</a></p>}
+                </>
+              ) : (
+                <p><a class="admin-btn cred-qr" href="/admin/login/bilibili">扫码登录</a></p>
+              )}
+              <p class="cred-label">有效期</p>
+              <p>{c.lifetime}</p>
+              {c.notes.length > 0 && (
+                <>
+                  <p class="cred-label">要注意</p>
+                  <ul>{c.notes.map((t) => <li set:html={credentialText(t)} />)}</ul>
+                </>
+              )}
+            </div>
+          </details>
+        ))}
+      </div>
+    </>
+  )}
+</Admin>
+
+<style>
+  .admin-alert-strong a { color: inherit; }
+  .creds { border: 1px solid var(--rule); border-radius: .625rem; }
+  .cred + .cred { border-top: 1px solid var(--rule); }
+  .cred summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .625rem;
+    padding: .75rem .875rem;
+    cursor: pointer;
+  }
+  .cred-name { font-weight: 600; }
+  .cred-used { font-size: .8125rem; color: var(--muted); }
+  .cred-body { padding: 0 .875rem .875rem; font-size: .875rem; line-height: 1.7; }
+  .cred-body p { margin: 0 0 .5rem; }
+  .cred-body .cred-label { margin: .75rem 0 .25rem; font-weight: 600; }
+  .cred-body ol, .cred-body ul { margin: 0 0 .5rem; padding-left: 1.5rem; }
+  .cred-body li + li { margin-top: .25rem; }
+  .cred-body :global(code) { padding: 0 .25rem; border-radius: .25rem; background: var(--ink-soft); font-size: .8125rem; word-break: break-all; }
+  .cred-body :global(a) { color: inherit; word-break: break-all; }
+  .cred-body .cred-now { color: var(--muted); }
+  .cred-body .cred-saved { font-weight: 600; }
+  .cred-form { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .25rem; }
+  .cred-form input[type=password] {
+    flex: 1 1 14rem;
+    min-width: 0;
+    padding: .5rem .625rem;
+    border: 1px solid var(--rule);
+    border-radius: .375rem;
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: .875rem;
+  }
+  .cred-body .cred-tip { font-size: .8125rem; color: var(--muted); }
+  .cred-body a.cred-qr { display: inline-block; color: var(--bg); text-decoration: none; word-break: normal; }
+
+  /* 手机上表格放不下（说明一列会被挤成一两个字一行）：每个任务排成一张小卡片，任务名和状态一行，说明一行，两个时间各一行。 */
+  @media (max-width: 40rem) {
+    .jobs thead { display: none; }
+    .jobs table, .jobs tbody, .jobs tr, .jobs td { display: block; }
+    .jobs tr { padding: .75rem .875rem; border-bottom: 1px solid var(--rule); }
+    .jobs tr:last-child { border-bottom: 0; }
+    .jobs td { padding: 0; border: 0; }
+    .jobs td:nth-child(1), .jobs td:nth-child(2) { display: inline-block; margin-right: .5rem; font-weight: 600; }
+    .jobs td:nth-child(3) { margin: .375rem 0; }
+    .jobs td[data-label] { font-size: .8125rem; color: var(--muted); }
+    .jobs td[data-label]::before { content: attr(data-label) '　'; }
+  }
+</style>

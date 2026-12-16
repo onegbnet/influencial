@@ -1,0 +1,33 @@
+---
+// 标出 WordPress 文章的分类（所有者要的）：一个分类一个线条图标，放在来源图标左边，分类名和站点名在悬停提示里（不另占一行文字）。
+// 跟 TypeIcon 一样是线条图标（lib/icons.ts）。认不出的分类（新建的、别的站点的）用通用的标签图标，提示里照样写分类名。
+import Icon from './Icon.astro';
+import type { IconName } from '../lib/icons';
+
+interface Props {
+  // 分类名，也是图标的无障碍名。
+  name: string;
+  // 悬停提示的全文（站点名 · 分类名）；不给就只写分类名。
+  tip?: string;
+}
+
+const { name, tip } = Astro.props;
+const label = tip || name;
+const BY_NAME: Record<string, IconName> = {
+  '计算设备、软件与 Internet': 'lucide:laptop',
+  '生活见闻': 'lucide:coffee',
+  '兴趣': 'lucide:heart',
+  '纪念日': 'lucide:cake',
+  '烦恼': 'lucide:cloud-rain',
+  '时事评论': 'lucide:newspaper',
+};
+---
+<Icon name={BY_NAME[name] ?? 'lucide:tag'} class="type-icon" label={label} tip />
+
+<style>
+  :global(.icon.type-icon) {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--muted);
+  }
+</style>

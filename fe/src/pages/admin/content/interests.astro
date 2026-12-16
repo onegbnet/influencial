@@ -1,0 +1,57 @@
+---
+// 后台「内容」的「兴趣」Tab：站长 GitHub 组织（ognb 的 github.org）的全部公开仓库。所有者定的（2026-11-26）：
+// 全部仓库列在这里，勾选的才在首页「兴趣」栏列出。勾选存在 ognb 里这个站点的库（按仓库号存，改了名不变），正式站、预览站各勾各的。
+// 复刻来的、空仓库、已归档的在名字旁边标出来，勾不勾由所有者定。仓库名链到 GitHub 上的仓库页。
+import When from '../../../components/When.astro';
+import Admin from '../../../layouts/Admin.astro';
+import { adminGithub, adminSetGithubShown } from '../../../lib/admin';
+
+const runtime = Astro.locals.runtime;
+let error: string | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const ids = form.getAll('shown').map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
+  error = await adminSetGithubShown(runtime, ids);
+  // 存好了就跳回来（提交后刷新页面不会再提交一次）。
+  if (!error) return Astro.redirect('/admin/content/interests?saved=1', 303);
+}
+const repos = await adminGithub(runtime);
+const saved = Astro.url.searchParams.has('saved');
+const marks = (r: NonNullable<typeof repos>[number]) =>
+  [r.fork && '复刻来的', r.empty && '空仓库', r.archived && '已归档'].filter((x): x is string => !!x);
+---
+<Admin title="内容" active="content" tab="interests">
+  <h2>GitHub 仓库</h2>
+  <p class="admin-hint">
+    勾选的仓库才在首页「兴趣」栏列出，最近推送过的在前；一个都没勾这一栏就不出现。保存后首页在边缘缓存 1 分钟，最晚 1 分钟生效。
+    仓库列表 ognb 一天从 GitHub 取一次，新建的仓库最晚一天后出现在这里。
+  </p>
+  {saved && <p class="admin-alert">已保存。</p>}
+  {error && <p class="admin-alert admin-alert-strong">没保存成：{error}</p>}
+  {repos === null ? (
+    <p class="admin-alert admin-alert-strong">连不上 ognb，读不到仓库列表。</p>
+  ) : repos.length === 0 ? (
+    <p class="admin-alert">还没取到仓库。</p>
+  ) : (
+    <form method="post">
+      <ul class="post-picks">
+        {repos.map((r) => (
+          <li>
+            <label>
+              <input type="checkbox" name="shown" value={r.id} checked={r.shown}>
+              <span class="post-pick-text">
+                <span class="post-pick-head">
+                  <span class="post-pick-title">{r.name}</span>
+                  <span class="post-pick-meta">{r.pushed_at && <>最近推送 <When at={r.pushed_at} /></>}{r.pushed_at && marks(r).length > 0 && ' · '}{marks(r).join(' · ')}</span>
+                </span>
+                {r.description && <span class="post-pick-excerpt">{r.description}</span>}
+              </span>
+            </label>
+            <a class="post-pick-open" href={r.url} target="_blank" rel="noopener noreferrer">在 GitHub 上看</a>
+          </li>
+        ))}
+      </ul>
+      <button type="submit" class="admin-btn">保存</button>
+    </form>
+  )}
+</Admin>
