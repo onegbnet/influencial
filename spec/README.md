@@ -177,6 +177,8 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 | `tag` | 署名提及（`Mention`，href 是 actor）、话题（`Hashtag`） |
 | `influencial:output` | 完整的输出（第 5 节），整块作为 JSON-LD 1.1 的 `@json` 值原样带：消息的 context 只定义 `influencial` 和 `influencial:output` 两项。词表并进消息 context 会跟别家的同名词撞（`featured` 长毛象系已经用了） |
 
+排帖子和发送的代码是 `be/app/emit.py`（默认只打印，不发）。下面的规矩里，末尾署名、话题、`blurhash` 以外的视频附件（mp4）还没做，视频只放封面。
+
 退化正文的规矩：
 
 - 类型一律 `Note`（长毛象收到 Article/Page/Video 只显示标题和链接）。
