@@ -37,7 +37,7 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 
 ## 3. 身份
 
-- **账号对应人，不对应站**。actor 都在中枢：`https://hub.example/users/{用户名}`，类型 `Person`。
+- **账号对应人，不对应站**。actor 都在中枢，类型 `Person`，地址由联邦层 incarnial 定：`https://hub.example/@{用户名}@hub.example/`，给人看的主页是 `https://hub.example/@{用户名}/`。
 - **别名**：每个站可以手动指定一个用户名当中枢账号的别名，用户名不必相同（`alice@site.example`、`bob@other.example` → `alice@hub.example`）；
   **一个中枢账号在一个站上只能有 0 或 1 个别名**，一个别名只指向一个中枢账号。没登记的查不到。
 - **WebFinger**：站点域名对 `acct:{别名}@{站}` 回 `subject: acct:{用户名}@hub.example`，`self` 指 actor；中枢对规范名照常回答。显示出来的账号名一律是规范名。
@@ -166,7 +166,7 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 
 | 字段 | 写法 |
 |---|---|
-| `id`、`url` | `https://hub.example/posts/{号}`，两个一样（GoToSocial 要求 `url` 跟 `id` 同主机）；这一页就是中枢上的完整显示 |
+| `id`、`url` | `id` 是 `{actor 地址}posts/{号}/`，`url` 是 `{主页地址}posts/{号}/`（GoToSocial 要求两者同主机）；`url` 这一页就是中枢上的完整显示 |
 | `attributedTo` | actor 地址，字符串 |
 | `to` / `cc` | `to` 含 `https://www.w3.org/ns/activitystreams#Public`，`cc` 含关注者集合 |
 | `published` | 发出的时刻。**旧内容不推送**（长毛象会把投递来的旧帖排到关注者首页最上面） |
@@ -207,16 +207,16 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
     "influencial": "https://w3id.org/influencial/ns#", "influencial:output": { "@id": "influencial:output", "@type": "@json" },
     "toot": "http://joinmastodon.org/ns#", "blurhash": "toot:blurhash"
   }],
-  "id": "https://hub.example/posts/8f3k2",
+  "id": "https://hub.example/@alice@hub.example/posts/8f3k2/",
   "type": "Note",
-  "attributedTo": "https://hub.example/users/alice",
-  "url": "https://hub.example/posts/8f3k2",
+  "attributedTo": "https://hub.example/@alice@hub.example/",
+  "url": "https://hub.example/@alice/posts/8f3k2/",
   "to": ["https://www.w3.org/ns/activitystreams#Public"],
-  "cc": ["https://hub.example/users/alice/followers"],
+  "cc": ["https://hub.example/@alice@hub.example/followers/"],
   "published": "2026-12-20T10:00:00Z",
-  "content": "<p><strong>京都·鸭川</strong></p><p>……</p><p><a class=\"u-url mention\" href=\"https://hub.example/@alice\">@alice@site.example</a></p>",
+  "content": "<p><strong>京都·鸭川</strong></p><p>……</p><p><a class=\"u-url mention\" href=\"https://hub.example/@alice/\">@alice@site.example</a></p>",
   "attachment": [{ "type": "Image", "mediaType": "image/jpeg", "url": "https://site.example/image/123", "name": "鸭川的傍晚", "width": 1024, "height": 683, "blurhash": "…" }],
-  "tag": [{ "type": "Mention", "href": "https://hub.example/users/alice", "name": "@alice@site.example" }],
+  "tag": [{ "type": "Mention", "href": "https://hub.example/@alice@hub.example/", "name": "@alice@site.example" }],
   "influencial:output": {
     "type": ["OrderedCollection", "influencial:Output"],
     "site": "https://site.example",
