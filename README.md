@@ -47,4 +47,4 @@ cd fe && npm ci && npm run build
 
 ## 许可
 
-还没定。
+MIT，见 [LICENSE](LICENSE)。

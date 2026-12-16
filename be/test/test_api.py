@@ -166,7 +166,7 @@ ok(code == 200 and [o["key"] for o in body["outputs"]][-2:] == ["works", "intere
 ok(get("/v1/home?section=nope")[0] == 404 and get("/v1/home?section=interests")[0] == 200, "home: unknown section 404, known section 200")
 ok(get("/v1/home", token="ptok")[0] == 503, "home: preview site db not configured -> 503")
 
-# 中枢发布的词表：只有我们自己的词，命名空间是 one.gb.net/ns#
+# 中枢发布的词表：只有我们自己的词，命名空间是 https://w3id.org/influencial/ns#
 code, body, headers = get("/v1/vocab/context")
 ok(code == 200 and body["@context"]["influencial"] == "https://w3id.org/influencial/ns#" and body["@context"]["platform"] == "influencial:platform"
    and "https://www.w3.org/ns/activitystreams" not in json.dumps(body), f"one context: {code}")
