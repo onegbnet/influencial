@@ -1,8 +1,9 @@
 # influencial 联邦格式（草案 v0）
 
 influencial（自建联邦产品）的数据格式：各站和中枢 `hub.example` 之间交换内容用它，中枢发到联邦宇宙的帖子也带着它。
-基于 ActivityPub / ActivityStreams 2.0，扩展词表的命名空间是 **`https://w3id.org/influencial/ns#`**（前缀 `one`）。
-这是草案，字段名和结构都还会改；中枢在 `https://w3id.org/influencial/ns` 发布词表的 JSON-LD 上下文（正本是 `be/app/vocab.py` 的 `CONTEXT`），跟着草案改。
+基于 ActivityPub / ActivityStreams 2.0，扩展词表的命名空间是 **`https://w3id.org/influencial/ns#`**（前缀 `influencial`）。
+这是草案，字段名和结构都还会改；中枢在 `https://hub.example/ns` 发布词表的 JSON-LD 上下文（正本是 `be/app/vocab.py` 的 `CONTEXT`），跟着草案改；
+`https://w3id.org/influencial/ns` 还没登记，登记后跳到这里。
 各接收端的行为是读它们的源码核过的。
 
 ## 1. 产品结构
@@ -30,7 +31,7 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
    长毛象 `toot:` 里已被各家实现的几个（`blurhash`、`focalPoint`、`attributionDomains`、`discoverable`、`indexable`）。
 3. 不加没有命名空间的字段，不用下划线开头的私有字段。所以**不发 Misskey 的 `_misskey_content`**，Misskey 照它的规则把 HTML 转成 MFM。
 4. 不发明新的活动类型：只用 `Create`、`Update`、`Delete`、`Follow`、`Accept`、`Reject`、`Undo`、`Announce`。
-5. 扩展只能增加信息，不改变基础字段的含义：不认识 `one:` 的软件照 AS2 规则忽略它，看到的仍是一条完整、正常的帖子。
+5. 扩展只能增加信息，不改变基础字段的含义：不认识 `influencial:` 的软件照 AS2 规则忽略它，看到的仍是一条完整、正常的帖子。
 6. nodeinfo 的 `protocols` 只写 `activitypub`（nodeinfo 2.0/2.1 里它是枚举值，不能自己加名字）；我们的格式版本和能力写在 `metadata` 里。
 7. 任意结构的 JSON（选取模板）用 JSON-LD 1.1 的 `@json` 类型原样携带。各家验中继转来的签名时认不认 `@json` 待实测（第 10 节），不认就换成别的标准写法。
 
@@ -61,7 +62,7 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 | 目标 | `url` | 具体地址：站内页面或跳转页 `/to/…`。生成和识别地址的模板、正则写在平台插件的定义里，不在每条条目上 |
 | 时间 | `published` | 带时区的时刻；只有日期的（出版年份等）写在类型自有字段里 |
 | 标题 | `name` | 可空（语录没有标题） |
-| 实质内容 | `content`、`attachment`、类型自有字段 | 文字放 `content`（HTML）；图、视频、音频放 `attachment`；别的结构用 schema.org 的属性（`exifData`、`contentLocation`、`license`、`isPartOf`、`hasPart`……），没有的才用 `one:` |
+| 实质内容 | `content`、`attachment`、类型自有字段 | 文字放 `content`（HTML）；图、视频、音频放 `attachment`；别的结构用 schema.org 的属性（`exifData`、`contentLocation`、`license`、`isPartOf`、`hasPart`……），没有的才用 `influencial:` |
 | 作者 | `attributedTo` | 嵌入的 `Person`：`name`、`url`（平台上的主页）、`icon`、`influencial:platform` |
 | 热度 | `influencial:heat` | 数。每个平台在配置里写公式，把平台数据算成热度（知乎：赞同 : 收藏 = 1 : 20） |
 | 分类 | `influencial:category` | 字符串，分类池用（`book`、`movie`、`music`……） |
@@ -174,7 +175,7 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 | `contentMap` | 只放一种语言，内容跟 `content` 一样 |
 | `attachment` | 最多 4 个 |
 | `tag` | 署名提及（`Mention`，href 是 actor）、话题（`Hashtag`） |
-| `influencial:output` | 完整的输出（第 5 节），整块作为 JSON-LD 1.1 的 `@json` 值原样带：消息的 context 只定义 `one` 和 `influencial:output` 两项。词表并进消息 context 会跟别家的同名词撞（`featured` 长毛象系已经用了） |
+| `influencial:output` | 完整的输出（第 5 节），整块作为 JSON-LD 1.1 的 `@json` 值原样带：消息的 context 只定义 `influencial` 和 `influencial:output` 两项。词表并进消息 context 会跟别家的同名词撞（`featured` 长毛象系已经用了） |
 
 退化正文的规矩：
 
@@ -203,7 +204,7 @@ influencial（自建联邦产品）的数据格式：各站和中枢 `hub.exampl
 ```json
 {
   "@context": ["https://www.w3.org/ns/activitystreams", {
-    "one": "https://w3id.org/influencial/ns#", "influencial:output": { "@id": "influencial:output", "@type": "@json" },
+    "influencial": "https://w3id.org/influencial/ns#", "influencial:output": { "@id": "influencial:output", "@type": "@json" },
     "toot": "http://joinmastodon.org/ns#", "blurhash": "toot:blurhash"
   }],
   "id": "https://hub.example/posts/8f3k2",
